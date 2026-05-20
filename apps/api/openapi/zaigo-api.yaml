@@ -1,0 +1,235 @@
+openapi: 3.1.0
+info:
+  title: Zaigo ACME Brand Reviewer API
+  version: 0.1.0
+servers:
+  - url: /
+paths:
+  /health:
+    get:
+      tags: [health]
+      responses:
+        '200':
+          description: Service health
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_HealthData_'
+  /decks:
+    post:
+      tags: [decks]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Deck uploaded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_DeckAnalysis_'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope_Error_'
+components:
+  schemas:
+    Meta:
+      type: object
+      additionalProperties: false
+      required: [request_id, timestamp]
+      properties:
+        request_id:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+    APIErrorDetail:
+      type: object
+      additionalProperties: false
+      required: [field, reason]
+      properties:
+        field:
+          type: string
+        reason:
+          type: string
+    APIError:
+      type: object
+      additionalProperties: false
+      required: [code, message, retryable]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/APIErrorDetail'
+        retryable:
+          type: boolean
+    HealthData:
+      type: object
+      additionalProperties: false
+      required: [status, service, version]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        service:
+          type: string
+        version:
+          type: string
+    BrandRule:
+      type: object
+      additionalProperties: false
+      required: [rule_key, title, category, description, severity]
+      properties:
+        rule_key:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum: [low, medium, high]
+    Finding:
+      type: object
+      additionalProperties: false
+      required: [finding_id, rule_key, title, summary, severity, confidence, brand_rule]
+      properties:
+        finding_id:
+          type: string
+        rule_key:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        severity:
+          type: string
+          enum: [low, medium, high]
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        slide_number:
+          type: [integer, 'null']
+        evidence:
+          type: array
+          items:
+            type: string
+        brand_rule:
+          $ref: '#/components/schemas/BrandRule'
+    SlideAnalysis:
+      type: object
+      additionalProperties: false
+      required: [slide_number, notes_present, shape_count, table_count, findings]
+      properties:
+        slide_number:
+          type: integer
+          minimum: 1
+        title:
+          type: [string, 'null']
+        text_fragments:
+          type: array
+          items:
+            type: string
+        notes_present:
+          type: boolean
+        shape_count:
+          type: integer
+        table_count:
+          type: integer
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+    DeckAnalysis:
+      type: object
+      additionalProperties: false
+      required: [deck_id, original_filename, uploaded_at, file_size_bytes, slide_count, analysis_status, slides, findings]
+      properties:
+        deck_id:
+          type: string
+        original_filename:
+          type: string
+        uploaded_at:
+          type: string
+          format: date-time
+        file_size_bytes:
+          type: integer
+        slide_count:
+          type: integer
+        analysis_status:
+          type: string
+          enum: [received, parsed, analyzed, failed]
+        slides:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlideAnalysis'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+    ReviewDecision:
+      type: object
+      additionalProperties: false
+      required: [finding_id, decision]
+      properties:
+        finding_id:
+          type: string
+        decision:
+          type: string
+          enum: [accepted, rejected]
+        reviewer_comment:
+          type: [string, 'null']
+        reviewed_at:
+          type: [string, 'null']
+          format: date-time
+    Envelope_HealthData_:
+      type: object
+      additionalProperties: false
+      required: [data, error, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/HealthData'
+        error:
+          type: 'null'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    Envelope_DeckAnalysis_:
+      type: object
+      additionalProperties: false
+      required: [data, error, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/DeckAnalysis'
+        error:
+          type: 'null'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    Envelope_Error_:
+      type: object
+      additionalProperties: false
+      required: [data, error, meta]
+      properties:
+        data:
+          type: 'null'
+        error:
+          $ref: '#/components/schemas/APIError'
+        meta:
+          $ref: '#/components/schemas/Meta'

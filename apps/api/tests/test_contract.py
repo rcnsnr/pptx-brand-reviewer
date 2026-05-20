@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+import io
+import zipfile
+
+from fastapi.testclient import TestClient
+
+from zaigo_api.main import app
+
+client = TestClient(app)
+
+
+def _build_minimal_pptx() -> bytes:
+    buffer = io.BytesIO()
+    slide_xml = """
+    <p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+           xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+      <p:cSld>
+        <p:spTree>
+          <p:sp>
+            <p:txBody>
+              <a:p><a:r><a:t>Sample title</a:t></a:r></a:p>
+            </p:txBody>
+          </p:sp>
+        </p:spTree>
+      </p:cSld>
+    </p:sld>
+    """.strip()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types></Types>")
+        archive.writestr("ppt/presentation.xml", "<p:presentation></p:presentation>")
+        archive.writestr("ppt/slides/slide1.xml", slide_xml)
+    return buffer.getvalue()
+
+
+def test_health_returns_envelope() -> None:
+    response = client.get("/health", headers={"x-request-id": "req_test_1"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["data"]["status"] == "ok"
+    assert body["data"]["service"] == "zaigo-api"
+    assert body["error"] is None
+    assert body["meta"]["request_id"] == "req_test_1"
+
+
+def test_upload_rejects_non_pptx() -> None:
+    response = client.post("/decks", files={"file": ("notes.txt", b"hello", "text/plain")})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "expected_a_pptx_file"
+
+
+def test_upload_accepts_minimal_pptx_and_returns_deck_analysis() -> None:
+    response = client.post(
+        "/decks",
+        files={
+            "file": (
+                "sample.pptx",
+                _build_minimal_pptx(),
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            )
+        },
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["error"] is None
+    assert body["data"]["original_filename"] == "sample.pptx"
+    assert body["data"]["slide_count"] == 1
+    assert body["data"]["analysis_status"] == "analyzed"
+    assert body["data"]["slides"][0]["slide_number"] == 1
+    assert body["data"]["slides"][0]["findings"] == []
+
+
+def test_openapi_contract_contains_expected_paths() -> None:
+    spec = app.openapi()
+    assert spec["openapi"] == "3.1.0"
+    assert "/health" in spec["paths"]
+    assert "/decks" in spec["paths"]
+    assert spec["paths"]["/decks"]["post"]["responses"]["201"]["content"]["application/json"]

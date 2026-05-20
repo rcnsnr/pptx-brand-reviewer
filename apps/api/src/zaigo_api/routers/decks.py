@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+
+from zaigo_api.schemas import DeckAnalysis, Envelope
+from zaigo_api.services.pptx_parser import PptxParseError, parse_deck
+from zaigo_api.services.rules import apply_deterministic_rules
+from zaigo_api.services.workdir import deck_workdir
+from zaigo_api.utils import now_utc, request_id_from
+
+router = APIRouter(prefix="/decks", tags=["decks"])
+
+PPTX_MIME_TYPES = {
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/octet-stream",
+}
+
+
+def _clean_filename(filename: str) -> str:
+    return Path(filename).name or "uploaded.pptx"
+
+
+def _invalid_pptx(code: str, message: str, field: str, reason: str) -> HTTPException:
+    return HTTPException(
+        status_code=422,
+        detail={
+            "code": code,
+            "message": message,
+            "details": [{"field": field, "reason": reason}],
+            "retryable": False,
+        },
+    )
+
+
+@router.post("", response_model=Envelope[DeckAnalysis], status_code=201)
+def upload_deck(request: Request, file: UploadFile = File(...)) -> Envelope[DeckAnalysis]:
+    original_name = file.filename or "uploaded.pptx"
+    if file.content_type not in PPTX_MIME_TYPES and not original_name.lower().endswith(".pptx"):
+        raise _invalid_pptx("expected_a_pptx_file", "Expected a PPTX file.", "file", "unsupported_file_type")
+
+    deck_id = f"deck_{uuid.uuid4().hex}"
+    cleaned_name = _clean_filename(original_name)
+    request_id = request_id_from(request)
+
+    content = file.file.read()
+    file_size_bytes = len(content)
+
+    with deck_workdir(deck_id) as workdir:
+        target = workdir / cleaned_name
+        target.write_bytes(content)
+        try:
+            parsed = parse_deck(target)
+        except PptxParseError as exc:
+            code = str(exc)
+            if code == "file_is_not_a_zip_archive":
+                raise _invalid_pptx(code, "Expected a PPTX zip archive.", "file", "not_a_zip_archive") from exc
+            raise _invalid_pptx(code, "The file could not be parsed as a PPTX deck.", "file", "parse_failed") from exc
+
+    analysis = DeckAnalysis(
+        deck_id=deck_id,
+        original_filename=cleaned_name,
+        uploaded_at=now_utc(),
+        file_size_bytes=file_size_bytes,
+        slide_count=parsed.slide_count,
+        analysis_status="parsed",
+        slides=parsed.slides,
+        findings=[],
+    )
+    analysis = apply_deterministic_rules(analysis)
+    return Envelope[DeckAnalysis](data=analysis, error=None, meta={"request_id": request_id, "timestamp": now_utc()})
