@@ -65,7 +65,7 @@ def test_upload_accepts_minimal_pptx_and_returns_deck_analysis() -> None:
     assert body["error"] is None
     assert body["data"]["original_filename"] == "sample.pptx"
     assert body["data"]["slide_count"] == 1
-    assert body["data"]["analysis_status"] == "analyzed"
+    assert body["data"]["analysis_status"] == "parsed"
     assert body["data"]["slides"][0]["slide_number"] == 1
     assert body["data"]["slides"][0]["findings"] == []
 

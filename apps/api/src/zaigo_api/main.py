@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Awaitable, Callable
+from typing import Any, cast
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -24,7 +25,9 @@ app.include_router(decks_router)
 
 
 @app.middleware("http")
-async def inject_request_id(request: Request, call_next: Any) -> Response:
+async def inject_request_id(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
     request_id_from(request)
     response = await call_next(request)
     response.headers["x-request-id"] = request_id_from(request)
@@ -56,19 +59,23 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 @app.exception_handler(HTTPException)
 async def http_error_handler(request: Request, exc: HTTPException) -> JSONResponse:
-    if isinstance(exc.detail, dict):
-        code = str(exc.detail.get("code", "bad_request"))
-        message = str(exc.detail.get("message", "Request failed."))
-        raw_details = exc.detail.get("details", [])
-        details = [
-            APIErrorDetail(field=str(item.get("field", "unknown")), reason=str(item.get("reason", "unknown")))
+    detail = cast(object, exc.detail)
+    if isinstance(detail, dict):
+        code = str(detail.get("code", "bad_request"))
+        message = str(detail.get("message", "Request failed."))
+        raw_details = detail.get("details", [])
+        details: list[APIErrorDetail] = [
+            APIErrorDetail(
+                field=str(item.get("field", "unknown")),
+                reason=str(item.get("reason", "unknown")),
+            )
             for item in raw_details
             if isinstance(item, dict)
         ]
-        retryable = bool(exc.detail.get("retryable", False))
+        retryable = bool(detail.get("retryable", False))
     else:
         code = "bad_request"
-        message = str(exc.detail)
+        message = str(detail)
         details = []
         retryable = False
 

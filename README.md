@@ -34,3 +34,26 @@ The first goal is a working vertical slice:
 Provided case-study source assets stay outside versioned source control.
 This repository should remain safe to share privately with reviewers without
 leaking local machine or internal framework details.
+
+## Backend Development
+
+From the backend app directory:
+
+```bash
+cd apps/api
+uv sync --extra dev
+uv run uvicorn zaigo_api.main:app --reload --host 127.0.0.1 --port ${API_PORT:-8000}
+```
+
+Run the current backend checks:
+
+```bash
+cd apps/api
+uv run pytest -q
+PYTHONPATH=src uv run python -m compileall -q src tests
+```
+
+Current backend scope is contract and parser scaffold only: upload, health,
+normalized response models, temporary workdir handling, slide count, text
+fragments, shape/table counts, and a notes-present hook. Rule logic, AI,
+frontend, password gate, and deployment are intentionally out of this slice.

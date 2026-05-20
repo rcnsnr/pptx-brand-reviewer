@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Generic, Literal, TypeVar
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -29,10 +29,7 @@ class Meta(BaseModel):
     timestamp: datetime
 
 
-T = TypeVar("T")
-
-
-class Envelope(BaseModel, Generic[T]):
+class Envelope[T](BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     data: T | None

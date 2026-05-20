@@ -43,11 +43,7 @@ def parse_deck(path: Path) -> ParsedDeck:
 
 def _slide_numbers(names: set[str]) -> list[int]:
     slide_numbers = sorted(
-        {
-            int(match.group(1))
-            for name in names
-            if (match := SLIDE_XML_RE.match(name)) is not None
-        }
+        {int(match.group(1)) for name in names if (match := SLIDE_XML_RE.match(name)) is not None}
     )
     return slide_numbers
 
@@ -79,7 +75,9 @@ def _notes_present(archive: zipfile.ZipFile, slide_number: int) -> bool:
     if rels_name not in archive.namelist():
         return False
     root = ET.fromstring(archive.read(rels_name))
-    for rel in root.findall("{http://schemas.openxmlformats.org/package/2006/relationships}Relationship"):
+    for rel in root.findall(
+        "{http://schemas.openxmlformats.org/package/2006/relationships}Relationship"
+    ):
         if rel.attrib.get("Type") == NOTES_REL_TYPE:
             return True
     return False

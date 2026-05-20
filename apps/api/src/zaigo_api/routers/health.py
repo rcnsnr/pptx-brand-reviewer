@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from zaigo_api.schemas import Envelope, HealthData
+from zaigo_api.schemas import Envelope, HealthData, Meta
 from zaigo_api.utils import now_utc, request_id_from
 
 router = APIRouter(tags=["health"])
@@ -14,5 +14,5 @@ def health(request: Request) -> Envelope[HealthData]:
     return Envelope[HealthData](
         data=HealthData(status="ok", service="zaigo-api", version="0.1.0"),
         error=None,
-        meta={"request_id": request_id, "timestamp": now_utc()},
+        meta=Meta(request_id=request_id, timestamp=now_utc()),
     )

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import io
-import zipfile
 import tempfile
+import zipfile
 from pathlib import Path
 
 from zaigo_api.services.pptx_parser import parse_deck
@@ -47,7 +47,10 @@ def _build_pptx_with_text_table_and_notes() -> bytes:
         archive.writestr("ppt/presentation.xml", "<p:presentation></p:presentation>")
         archive.writestr("ppt/slides/slide1.xml", slide_xml)
         archive.writestr("ppt/slides/_rels/slide1.xml.rels", rels_xml)
-        archive.writestr("ppt/notesSlides/notesSlide1.xml", "<p:notes xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\"></p:notes>")
+        archive.writestr(
+            "ppt/notesSlides/notesSlide1.xml",
+            '<p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:notes>',
+        )
     return buffer.getvalue()
 
 
