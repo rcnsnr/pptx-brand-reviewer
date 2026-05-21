@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import subprocess
 from pathlib import Path
 from subprocess import CompletedProcess
@@ -12,6 +13,52 @@ from zaigo_api.services.thumbnail_renderer import (
     ThumbnailRenderer,
     reset_renderer_capability_cache,
 )
+
+_VALID_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMB/axvZ0kAAAAASUVORK5CYII="
+)
+
+
+def _slides(count: int) -> list[SlideAnalysis]:
+    return [SlideAnalysis(slide_number=slide_number) for slide_number in range(1, count + 1)]
+
+
+def _set_available_capability(monkeypatch: MonkeyPatch) -> None:
+    reset_renderer_capability_cache()
+    monkeypatch.setattr(
+        thumbnail_renderer,
+        "cached_renderer_capability",
+        lambda: thumbnail_renderer.RendererCapability(
+            available=True,
+            binary_path="/usr/bin/soffice",
+            pdf_renderer_path="/usr/bin/pdftoppm",
+            version="tool version",
+        ),
+    )
+
+
+def _write_pdf(args: list[str]) -> Path:
+    output_dir = Path(args[args.index("--outdir") + 1])
+    deck_path = Path(args[-1])
+    pdf_path = output_dir / f"{deck_path.stem}.pdf"
+    pdf_path.write_bytes(b"%PDF-1.7\n")
+    return pdf_path
+
+
+def _write_pngs(args: list[str]) -> None:
+    first_page = int(args[args.index("-f") + 1])
+    last_page = int(args[args.index("-l") + 1])
+    prefix = Path(args[-1])
+    for page_number in range(first_page, last_page + 1):
+        (prefix.parent / f"{prefix.name}-{page_number}.png").write_bytes(_VALID_PNG)
+
+
+def _successful_render_run(args: list[str], **_kwargs: object) -> CompletedProcess[str]:
+    if "--convert-to" in args:
+        _write_pdf(args)
+    elif "-png" in args:
+        _write_pngs(args)
+    return CompletedProcess(args=args, returncode=0, stdout="", stderr="")
 
 
 def test_thumbnail_renderer_returns_unavailable_when_office_binary_is_missing(
@@ -123,21 +170,21 @@ def test_thumbnail_renderer_reports_available_when_required_binaries_probe_succe
     assert commands == [["/usr/bin/soffice", "--version"], ["/usr/bin/pdftoppm", "-v"]]
 
 
-def test_thumbnail_renderer_keeps_unavailable_fallback_until_render_pipeline_exists(
+def test_thumbnail_renderer_renders_png_data_url_with_request_local_profile(
     monkeypatch: MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    reset_renderer_capability_cache()
-    monkeypatch.setattr(
-        thumbnail_renderer,
-        "cached_renderer_capability",
-        lambda: thumbnail_renderer.RendererCapability(
-            available=True,
-            binary_path="/usr/bin/soffice",
-            pdf_renderer_path="/usr/bin/pdftoppm",
-            version="tool version",
-        ),
-    )
+    _set_available_capability(monkeypatch)
+    commands: list[list[str]] = []
+
+    def fake_run(args: list[str], **kwargs: object) -> CompletedProcess[str]:
+        commands.append(args)
+        assert kwargs["check"] is False
+        assert kwargs["capture_output"] is True
+        assert kwargs["text"] is True
+        return _successful_render_run(args)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
 
     thumbnails = ThumbnailRenderer().render(
         deck_path=tmp_path / "deck.pptx",
@@ -145,5 +192,219 @@ def test_thumbnail_renderer_keeps_unavailable_fallback_until_render_pipeline_exi
         workdir=tmp_path,
     )
 
-    assert thumbnails[0].status == "unavailable"
-    assert thumbnails[0].error_code == "render_pipeline_not_implemented"
+    assert thumbnails[0].status == "rendered"
+    assert thumbnails[0].content_type == "image/png"
+    assert thumbnails[0].width_px == 1
+    assert thumbnails[0].height_px == 1
+    assert thumbnails[0].data_url is not None
+    assert thumbnails[0].data_url.startswith("data:image/png;base64,")
+    assert thumbnails[0].error_code is None
+    assert commands[0][0] == "/usr/bin/soffice"
+    assert "--headless" in commands[0]
+    assert (
+        f"-env:UserInstallation={(tmp_path / 'render' / 'lo-profile').resolve().as_uri()}"
+        in commands[0]
+    )
+    assert commands[1][0] == "/usr/bin/pdftoppm"
+    assert commands[1][commands[1].index("-r") + 1] == "96"
+    assert commands[1][commands[1].index("-scale-to") + 1] == "960"
+
+
+def test_thumbnail_renderer_returns_failed_on_libreoffice_timeout(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+
+    def fake_run(args: list[str], **kwargs: object) -> CompletedProcess[str]:
+        timeout = kwargs.get("timeout", 0)
+        assert isinstance(timeout, int | float)
+        raise subprocess.TimeoutExpired(cmd=args, timeout=float(timeout))
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(1), tmp_path)
+
+    assert thumbnails[0].status == "failed"
+    assert thumbnails[0].error_code == "pdf_render_timeout"
+
+
+def test_thumbnail_renderer_returns_failed_on_libreoffice_nonzero(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda args, **kwargs: CompletedProcess(args=args, returncode=1, stdout="", stderr="bad"),
+    )
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(1), tmp_path)
+
+    assert thumbnails[0].status == "failed"
+    assert thumbnails[0].error_code == "pdf_render_failed"
+
+
+def test_thumbnail_renderer_returns_failed_when_pdf_is_missing(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda args, **kwargs: CompletedProcess(args=args, returncode=0, stdout="", stderr=""),
+    )
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(1), tmp_path)
+
+    assert thumbnails[0].status == "failed"
+    assert thumbnails[0].error_code == "pdf_output_missing"
+
+
+def test_thumbnail_renderer_returns_failed_when_pdf_is_too_large(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+    monkeypatch.setattr(thumbnail_renderer, "MAX_PDF_BYTES", 4)
+
+    def fake_run(args: list[str], **_kwargs: object) -> CompletedProcess[str]:
+        if "--convert-to" in args:
+            _write_pdf(args)
+        return CompletedProcess(args=args, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(1), tmp_path)
+
+    assert thumbnails[0].status == "failed"
+    assert thumbnails[0].error_code == "pdf_output_too_large"
+
+
+def test_thumbnail_renderer_returns_failed_on_pdftoppm_timeout(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+
+    def fake_run(args: list[str], **kwargs: object) -> CompletedProcess[str]:
+        if "--convert-to" in args:
+            _write_pdf(args)
+            return CompletedProcess(args=args, returncode=0, stdout="", stderr="")
+        timeout = kwargs.get("timeout", 0)
+        assert isinstance(timeout, int | float)
+        raise subprocess.TimeoutExpired(cmd=args, timeout=float(timeout))
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(1), tmp_path)
+
+    assert thumbnails[0].status == "failed"
+    assert thumbnails[0].error_code == "png_render_timeout"
+
+
+def test_thumbnail_renderer_returns_failed_on_pdftoppm_nonzero(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+
+    def fake_run(args: list[str], **_kwargs: object) -> CompletedProcess[str]:
+        if "--convert-to" in args:
+            _write_pdf(args)
+            return CompletedProcess(args=args, returncode=0, stdout="", stderr="")
+        return CompletedProcess(args=args, returncode=1, stdout="", stderr="bad")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(1), tmp_path)
+
+    assert thumbnails[0].status == "failed"
+    assert thumbnails[0].error_code == "png_render_failed"
+
+
+def test_thumbnail_renderer_returns_failed_when_png_is_missing(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+
+    def fake_run(args: list[str], **_kwargs: object) -> CompletedProcess[str]:
+        if "--convert-to" in args:
+            _write_pdf(args)
+        return CompletedProcess(args=args, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(1), tmp_path)
+
+    assert thumbnails[0].status == "failed"
+    assert thumbnails[0].error_code == "png_output_missing"
+
+
+def test_thumbnail_renderer_returns_failed_when_png_is_invalid(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+
+    def fake_run(args: list[str], **_kwargs: object) -> CompletedProcess[str]:
+        if "--convert-to" in args:
+            _write_pdf(args)
+        elif "-png" in args:
+            prefix = Path(args[-1])
+            (prefix.parent / f"{prefix.name}-1.png").write_bytes(b"not a png")
+        return CompletedProcess(args=args, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(1), tmp_path)
+
+    assert thumbnails[0].status == "failed"
+    assert thumbnails[0].error_code == "png_output_invalid"
+
+
+def test_thumbnail_renderer_returns_failed_when_png_is_too_large(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+    monkeypatch.setattr(thumbnail_renderer, "MAX_PNG_BYTES", 4)
+    monkeypatch.setattr(subprocess, "run", _successful_render_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(1), tmp_path)
+
+    assert thumbnails[0].status == "failed"
+    assert thumbnails[0].error_code == "thumbnail_payload_too_large"
+
+
+def test_thumbnail_renderer_enforces_total_payload_budget(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+    monkeypatch.setattr(thumbnail_renderer, "MAX_TOTAL_DATA_URL_BYTES", 30)
+    monkeypatch.setattr(subprocess, "run", _successful_render_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(2), tmp_path)
+
+    assert [thumbnail.status for thumbnail in thumbnails] == ["unavailable", "unavailable"]
+    assert {thumbnail.error_code for thumbnail in thumbnails} == {
+        "thumbnail_payload_budget_exceeded"
+    }
+
+
+def test_thumbnail_renderer_marks_slides_beyond_render_limit_unavailable(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+    monkeypatch.setattr(subprocess, "run", _successful_render_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(13), tmp_path)
+
+    assert [thumbnail.status for thumbnail in thumbnails[:12]] == ["rendered"] * 12
+    assert thumbnails[12].status == "unavailable"
+    assert thumbnails[12].error_code == "render_slide_limit_exceeded"

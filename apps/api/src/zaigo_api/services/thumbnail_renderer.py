@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import re
 import shutil
 import subprocess
 from collections.abc import Sequence
@@ -13,6 +15,16 @@ OFFICE_BINARIES = ("soffice", "libreoffice")
 PDF_RENDERER_BINARY = "pdftoppm"
 PROBE_TIMEOUT_SECONDS = 3
 PDF_RENDERER_VERSION_ARGS = ("-v",)
+MAX_RENDERED_SLIDES = 12
+PDF_RENDER_TIMEOUT_SECONDS = 20
+PNG_RENDER_TIMEOUT_SECONDS = 10
+MAX_PDF_BYTES = 20 * 1024 * 1024
+MAX_PNG_BYTES = 350 * 1024
+MAX_TOTAL_DATA_URL_BYTES = 2 * 1024 * 1024
+PNG_DPI = 96
+PNG_WIDTH_CAP = 960
+PNG_CONTENT_TYPE = "image/png"
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 @dataclass(frozen=True)
@@ -24,6 +36,30 @@ class RendererCapability:
     error_code: str | None = None
 
 
+@dataclass(frozen=True)
+class _CommandResult:
+    timed_out: bool = False
+    failed: bool = False
+
+
+@dataclass(frozen=True)
+class _PdfRenderResult:
+    pdf_path: Path | None = None
+    error_code: str | None = None
+
+
+@dataclass(frozen=True)
+class _PngRenderResult:
+    png_paths_by_slide: dict[int, Path] | None = None
+    error_code: str | None = None
+
+
+@dataclass(frozen=True)
+class _PngDimensions:
+    width_px: int
+    height_px: int
+
+
 _renderer_capability_cache: RendererCapability | None = None
 _renderer_capability_lock = Lock()
 
@@ -31,10 +67,9 @@ _renderer_capability_lock = Lock()
 class ThumbnailRenderer:
     """Capability-aware thumbnail renderer facade.
 
-    Through Slice 4B2a this intentionally stops before LibreOffice PDF/PNG
-    conversion. The abstraction caches whether the runtime can support that
-    later pipeline and returns a controlled unavailable contract instead of
-    failing uploads.
+    Slice 4B2b renders bounded reviewer thumbnails when LibreOffice and poppler
+    are available. Rendering remains best-effort: failures return a controlled
+    thumbnail contract and never fail deck upload or deterministic rules.
     """
 
     def probe(self) -> RendererCapability:
@@ -46,13 +81,68 @@ class ThumbnailRenderer:
         slides: Sequence[SlideAnalysis],
         workdir: Path,
     ) -> list[SlideThumbnail]:
-        _ = deck_path
-        _ = workdir
         capability = self.probe()
         if not capability.available:
             return [_thumbnail_unavailable(capability.error_code) for _slide in slides]
 
-        return [_thumbnail_unavailable("render_pipeline_not_implemented") for _slide in slides]
+        render_count = min(len(slides), MAX_RENDERED_SLIDES)
+        thumbnails = [_thumbnail_unavailable("render_slide_limit_exceeded") for _slide in slides]
+        if render_count == 0:
+            return thumbnails
+
+        if capability.binary_path is None or capability.pdf_renderer_path is None:
+            return [_thumbnail_unavailable("render_capability_unavailable") for _slide in slides]
+
+        render_dir = workdir / "render"
+        profile_dir = render_dir / "lo-profile"
+        pdf_dir = render_dir / "pdf"
+        png_dir = render_dir / "png"
+        profile_dir.mkdir(parents=True, exist_ok=True)
+        pdf_dir.mkdir(parents=True, exist_ok=True)
+        png_dir.mkdir(parents=True, exist_ok=True)
+
+        pdf_result = _render_pdf(
+            office_binary_path=capability.binary_path,
+            deck_path=deck_path,
+            profile_dir=profile_dir,
+            pdf_dir=pdf_dir,
+        )
+        if pdf_result.error_code is not None or pdf_result.pdf_path is None:
+            return _apply_render_failure(thumbnails, render_count, pdf_result.error_code)
+
+        png_result = _render_pngs(
+            pdf_renderer_path=capability.pdf_renderer_path,
+            pdf_path=pdf_result.pdf_path,
+            png_dir=png_dir,
+            slide_count=render_count,
+        )
+        if png_result.error_code is not None or png_result.png_paths_by_slide is None:
+            return _apply_render_failure(thumbnails, render_count, png_result.error_code)
+
+        total_data_url_bytes = 0
+        for slide_number in range(1, render_count + 1):
+            png_path = png_result.png_paths_by_slide.get(slide_number)
+            if png_path is None:
+                thumbnails[slide_number - 1] = _thumbnail_failed("png_output_missing")
+                continue
+
+            thumbnail = _thumbnail_from_png(png_path)
+            if thumbnail.status != "rendered" or thumbnail.data_url is None:
+                thumbnails[slide_number - 1] = thumbnail
+                continue
+
+            next_total = total_data_url_bytes + len(thumbnail.data_url.encode("utf-8"))
+            if next_total > MAX_TOTAL_DATA_URL_BYTES:
+                for remaining_index in range(slide_number - 1, render_count):
+                    thumbnails[remaining_index] = _thumbnail_unavailable(
+                        "thumbnail_payload_budget_exceeded"
+                    )
+                break
+
+            total_data_url_bytes = next_total
+            thumbnails[slide_number - 1] = thumbnail
+
+        return thumbnails
 
 
 def cached_renderer_capability() -> RendererCapability:
@@ -157,6 +247,155 @@ def _probe_version(binary_path: str, version_args: Sequence[str]) -> _VersionPro
     if result.returncode != 0:
         return _VersionProbeResult(version=version, error_code="renderer_probe_failed")
     return _VersionProbeResult(version=version)
+
+
+def _render_pdf(
+    office_binary_path: str,
+    deck_path: Path,
+    profile_dir: Path,
+    pdf_dir: Path,
+) -> _PdfRenderResult:
+    command = [
+        office_binary_path,
+        "--headless",
+        "--nologo",
+        "--nofirststartwizard",
+        "--norestore",
+        f"-env:UserInstallation={profile_dir.resolve().as_uri()}",
+        "--convert-to",
+        "pdf",
+        "--outdir",
+        str(pdf_dir),
+        str(deck_path),
+    ]
+    result = _run_command(command, timeout=PDF_RENDER_TIMEOUT_SECONDS)
+    if result.timed_out:
+        return _PdfRenderResult(error_code="pdf_render_timeout")
+    if result.failed:
+        return _PdfRenderResult(error_code="pdf_render_failed")
+
+    pdf_path = _find_rendered_pdf(deck_path=deck_path, pdf_dir=pdf_dir)
+    if pdf_path is None:
+        return _PdfRenderResult(error_code="pdf_output_missing")
+    if pdf_path.stat().st_size > MAX_PDF_BYTES:
+        return _PdfRenderResult(error_code="pdf_output_too_large")
+    return _PdfRenderResult(pdf_path=pdf_path)
+
+
+def _render_pngs(
+    pdf_renderer_path: str,
+    pdf_path: Path,
+    png_dir: Path,
+    slide_count: int,
+) -> _PngRenderResult:
+    png_prefix = png_dir / "slide"
+    command = [
+        pdf_renderer_path,
+        "-png",
+        "-f",
+        "1",
+        "-l",
+        str(slide_count),
+        "-r",
+        str(PNG_DPI),
+        "-scale-to",
+        str(PNG_WIDTH_CAP),
+        str(pdf_path),
+        str(png_prefix),
+    ]
+    result = _run_command(command, timeout=PNG_RENDER_TIMEOUT_SECONDS)
+    if result.timed_out:
+        return _PngRenderResult(error_code="png_render_timeout")
+    if result.failed:
+        return _PngRenderResult(error_code="png_render_failed")
+
+    png_paths_by_slide = _collect_png_outputs(png_dir=png_dir, prefix_name=png_prefix.name)
+    if not png_paths_by_slide:
+        return _PngRenderResult(error_code="png_output_missing")
+    return _PngRenderResult(png_paths_by_slide=png_paths_by_slide)
+
+
+def _run_command(command: Sequence[str], timeout: int) -> _CommandResult:
+    try:
+        result = subprocess.run(
+            list(command),
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return _CommandResult(timed_out=True)
+    except OSError:
+        return _CommandResult(failed=True)
+
+    return _CommandResult(failed=result.returncode != 0)
+
+
+def _find_rendered_pdf(deck_path: Path, pdf_dir: Path) -> Path | None:
+    expected_path = pdf_dir / f"{deck_path.stem}.pdf"
+    if expected_path.is_file():
+        return expected_path
+
+    pdf_paths = sorted(path for path in pdf_dir.glob("*.pdf") if path.is_file())
+    if len(pdf_paths) == 1:
+        return pdf_paths[0]
+    return None
+
+
+def _collect_png_outputs(png_dir: Path, prefix_name: str) -> dict[int, Path]:
+    png_paths_by_slide: dict[int, Path] = {}
+    page_pattern = re.compile(rf"^{re.escape(prefix_name)}-(\d+)\.png$")
+    for png_path in sorted(png_dir.glob(f"{prefix_name}-*.png")):
+        match = page_pattern.match(png_path.name)
+        if match is None:
+            continue
+        page_number = int(match.group(1))
+        if page_number >= 1:
+            png_paths_by_slide[page_number] = png_path
+    return png_paths_by_slide
+
+
+def _thumbnail_from_png(png_path: Path) -> SlideThumbnail:
+    if png_path.stat().st_size > MAX_PNG_BYTES:
+        return _thumbnail_failed("thumbnail_payload_too_large")
+
+    png_bytes = png_path.read_bytes()
+    dimensions = _read_png_dimensions(png_bytes)
+    if dimensions is None:
+        return _thumbnail_failed("png_output_invalid")
+
+    encoded = base64.b64encode(png_bytes).decode("ascii")
+    return SlideThumbnail(
+        status="rendered",
+        content_type=PNG_CONTENT_TYPE,
+        width_px=dimensions.width_px,
+        height_px=dimensions.height_px,
+        data_url=f"data:{PNG_CONTENT_TYPE};base64,{encoded}",
+        error_code=None,
+    )
+
+
+def _read_png_dimensions(png_bytes: bytes) -> _PngDimensions | None:
+    if len(png_bytes) < 24 or not png_bytes.startswith(_PNG_SIGNATURE):
+        return None
+
+    width_px = int.from_bytes(png_bytes[16:20], byteorder="big")
+    height_px = int.from_bytes(png_bytes[20:24], byteorder="big")
+    if width_px < 1 or height_px < 1:
+        return None
+    return _PngDimensions(width_px=width_px, height_px=height_px)
+
+
+def _apply_render_failure(
+    thumbnails: list[SlideThumbnail],
+    render_count: int,
+    error_code: str | None,
+) -> list[SlideThumbnail]:
+    fallback = _thumbnail_failed(error_code or "thumbnail_renderer_exception")
+    for slide_index in range(render_count):
+        thumbnails[slide_index] = fallback
+    return thumbnails
 
 
 def _thumbnail_unavailable(error_code: str | None) -> SlideThumbnail:

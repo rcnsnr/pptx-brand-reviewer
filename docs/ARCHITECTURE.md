@@ -23,8 +23,8 @@ A simple modular monolith with two app surfaces:
 - Parser contract: preserves flat text metadata and adds conservative OOXML
   structure fields for text blocks, tables, charts, and source-note candidates
 - Rendering: Docker-hosted, capability-probed LibreOffice/poppler path; Slice
-  4B2a proves runtime capability and cached fallback behavior, not full PDF/PNG
-  thumbnail generation
+  4B2b adds first-12-slide PPTX -> PDF -> PNG thumbnail generation as a
+  reviewer aid
 - Frontend: Next.js + TypeScript
 
 ## Safety Constraints
@@ -34,6 +34,6 @@ A simple modular monolith with two app surfaces:
 - App must remain usable without AI
 - Repo must not contain internal framework-specific private surfaces
 - Thumbnail generation must not make deck upload fail when rendering capability
-  is unavailable
+  is unavailable or conversion fails
 - Render free cold starts can be slower with the Docker image and LibreOffice
   runtime packages; this is accepted for the case-study demo
