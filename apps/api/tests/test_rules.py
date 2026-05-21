@@ -24,7 +24,9 @@ def _deck(slides: list[SlideAnalysis]) -> DeckAnalysis:
 
 
 def test_detect_findings_flags_visible_draft_text() -> None:
-    findings = detect_findings([_slide(1, ["Quarterly results", "DRAFT for review"])])
+    findings = detect_findings(
+        [_slide(1, ["These materials are confidential", "Quarterly results", "DRAFT for review"])]
+    )
 
     assert len(findings) == 1
     finding = findings[0]
@@ -36,7 +38,9 @@ def test_detect_findings_flags_visible_draft_text() -> None:
 
 
 def test_detect_findings_flags_percentile_terminology() -> None:
-    findings = detect_findings([_slide(2, ["90th Percentile benchmark"])])
+    findings = detect_findings(
+        [_slide(2, ["These materials are confidential", "90th Percentile benchmark"])]
+    )
 
     assert len(findings) == 1
     finding = findings[0]
@@ -47,7 +51,21 @@ def test_detect_findings_flags_percentile_terminology() -> None:
 
 
 def test_detect_findings_collapses_duplicate_findings_per_slide_and_rule() -> None:
-    findings = detect_findings([_slide(3, ["DRAFT", "draft", "DRAFT", "Percentile", "percentile"])])
+    findings = detect_findings(
+        [
+            _slide(
+                3,
+                [
+                    "These materials are confidential",
+                    "DRAFT",
+                    "draft",
+                    "DRAFT",
+                    "Percentile",
+                    "percentile",
+                ],
+            )
+        ]
+    )
 
     by_rule = {finding.rule_key: finding for finding in findings}
     assert sorted(by_rule) == ["percentile_should_use_ile", "visible_draft_marker"]
@@ -55,11 +73,46 @@ def test_detect_findings_collapses_duplicate_findings_per_slide_and_rule() -> No
     assert by_rule["percentile_should_use_ile"].evidence == ["Percentile", "percentile"]
 
 
+def test_detect_findings_flags_missing_confidentiality_language_carefully() -> None:
+    findings = detect_findings([_slide(4, ["Quarterly update", "Clean slide"])])
+
+    assert len(findings) == 1
+    finding = findings[0]
+    assert finding.rule_key == "confidentiality_statement_missing"
+    assert finding.finding_id == "slide-4:confidentiality_statement_missing"
+    assert (
+        finding.summary
+        == "Expected confidentiality language was not detected in extracted slide text."
+    )
+    assert finding.confidence == 0.75
+    assert finding.evidence == []
+
+
+def test_detect_findings_does_not_flag_confidentiality_when_term_is_present() -> None:
+    findings = detect_findings([_slide(5, ["Confidentiality notice", "Clean slide"])])
+
+    assert findings == []
+
+
+def test_detect_findings_flags_incumbent_without_header_claim() -> None:
+    findings = detect_findings(
+        [_slide(6, ["These materials are confidential", "Incumbent", "Incumbency planning"])]
+    )
+
+    assert len(findings) == 1
+    finding = findings[0]
+    assert finding.rule_key == "incumbent_term_used"
+    assert finding.finding_id == "slide-6:incumbent_term_used"
+    assert finding.summary == "Use Executive instead of Incumbent terminology."
+    assert finding.confidence == 0.75
+    assert finding.evidence == ["Incumbent"]
+
+
 def test_analyze_deck_attaches_collapsed_findings_to_deck_and_slides() -> None:
     deck = _deck(
         [
-            _slide(1, ["DRAFT", "DRAFT"]),
-            _slide(2, ["Use Percentile label"]),
+            _slide(1, ["These materials are confidential", "DRAFT", "DRAFT"]),
+            _slide(2, ["These materials are confidential", "Use Percentile label"]),
             _slide(3, ["Clean slide"]),
         ]
     )
@@ -70,11 +123,14 @@ def test_analyze_deck_attaches_collapsed_findings_to_deck_and_slides() -> None:
     assert [finding.rule_key for finding in analyzed.findings] == [
         "visible_draft_marker",
         "percentile_should_use_ile",
+        "confidentiality_statement_missing",
     ]
     assert [finding.rule_key for finding in analyzed.slides[0].findings] == ["visible_draft_marker"]
     assert [finding.rule_key for finding in analyzed.slides[1].findings] == [
         "percentile_should_use_ile"
     ]
-    assert analyzed.slides[2].findings == []
+    assert [finding.rule_key for finding in analyzed.slides[2].findings] == [
+        "confidentiality_statement_missing"
+    ]
     assert deck.analysis_status == "parsed"
     assert deck.findings == []

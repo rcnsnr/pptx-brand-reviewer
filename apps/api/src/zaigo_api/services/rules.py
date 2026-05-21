@@ -23,8 +23,29 @@ PERCENTILE_RULE = BrandRule(
     severity="medium",
 )
 
+CONFIDENTIALITY_RULE = BrandRule(
+    rule_key="confidentiality_statement_missing",
+    title="Confidentiality language not detected",
+    category="text",
+    description=(
+        "Flags slides where expected confidentiality language was not detected "
+        "in extracted slide text."
+    ),
+    severity="medium",
+)
+
+INCUMBENT_RULE = BrandRule(
+    rule_key="incumbent_term_used",
+    title="Use Executive instead of Incumbent",
+    category="terminology",
+    description="Flags Incumbent wording where Executive is the preferred employee terminology.",
+    severity="medium",
+)
+
 DRAFT_RE = re.compile(r"\bdraft\b", re.IGNORECASE)
 PERCENTILE_RE = re.compile(r"\bpercentile\b", re.IGNORECASE)
+CONFIDENTIALITY_RE = re.compile(r"\bconfidential(?:ity)?\b", re.IGNORECASE)
+INCUMBENT_RE = re.compile(r"\bincumbent\b", re.IGNORECASE)
 
 
 def analyze_deck(deck: DeckAnalysis) -> DeckAnalysis:
@@ -48,6 +69,8 @@ def detect_findings(slides: Sequence[SlideAnalysis]) -> list[Finding]:
     for slide in slides:
         candidates.extend(_visible_draft_findings(slide))
         candidates.extend(_percentile_findings(slide))
+        candidates.extend(_confidentiality_missing_findings(slide))
+        candidates.extend(_incumbent_findings(slide))
     return _collapse_duplicates(candidates)
 
 
@@ -85,6 +108,43 @@ def _percentile_findings(slide: SlideAnalysis) -> list[Finding]:
             slide_number=slide.slide_number,
             evidence=evidence,
             brand_rule=PERCENTILE_RULE,
+        )
+    ]
+
+
+def _confidentiality_missing_findings(slide: SlideAnalysis) -> list[Finding]:
+    if not slide.text_fragments or _matching_evidence(slide.text_fragments, CONFIDENTIALITY_RE):
+        return []
+    return [
+        Finding(
+            finding_id=_finding_id(slide.slide_number, CONFIDENTIALITY_RULE.rule_key),
+            rule_key=CONFIDENTIALITY_RULE.rule_key,
+            title=CONFIDENTIALITY_RULE.title,
+            summary="Expected confidentiality language was not detected in extracted slide text.",
+            severity=CONFIDENTIALITY_RULE.severity,
+            confidence=0.75,
+            slide_number=slide.slide_number,
+            evidence=[],
+            brand_rule=CONFIDENTIALITY_RULE,
+        )
+    ]
+
+
+def _incumbent_findings(slide: SlideAnalysis) -> list[Finding]:
+    evidence = _matching_evidence(slide.text_fragments, INCUMBENT_RE)
+    if not evidence:
+        return []
+    return [
+        Finding(
+            finding_id=_finding_id(slide.slide_number, INCUMBENT_RULE.rule_key),
+            rule_key=INCUMBENT_RULE.rule_key,
+            title=INCUMBENT_RULE.title,
+            summary="Use Executive instead of Incumbent terminology.",
+            severity=INCUMBENT_RULE.severity,
+            confidence=0.75,
+            slide_number=slide.slide_number,
+            evidence=evidence,
+            brand_rule=INCUMBENT_RULE,
         )
     ]
 

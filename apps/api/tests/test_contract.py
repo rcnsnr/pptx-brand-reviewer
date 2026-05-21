@@ -21,6 +21,7 @@ def _build_minimal_pptx() -> bytes:
             <p:txBody>
               <a:p><a:r><a:t>Synthetic title</a:t></a:r></a:p>
               <a:p><a:r><a:t>DRAFT Percentile summary</a:t></a:r></a:p>
+              <a:p><a:r><a:t>These materials are confidential</a:t></a:r></a:p>
             </p:txBody>
           </p:sp>
         </p:spTree>

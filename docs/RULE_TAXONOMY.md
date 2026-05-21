@@ -5,16 +5,21 @@
 Default to conservative, deterministic, high-confidence findings.
 Heuristic or AI-assisted findings must be labeled clearly and kept secondary.
 
-## Implemented in Slice 3A
+## Implemented through Slice 3B1
 
 The current backend implements only these text-first deterministic checks:
 
 1. Visible `DRAFT` markers in extracted slide text
 2. `Percentile` wording that should use `%ile`
-3. Duplicate finding collapse for the same slide and rule
+3. Expected confidentiality language not detected in extracted slide text
+   - limited text-only check; does not verify exact legal wording, footer
+     position, or overlap
+4. `Incumbent` wording where `Executive` is preferred
+   - text-only terminology check; does not claim table/header detection
+5. Duplicate finding collapse for the same slide and rule
 
-No layout, footer, semantic, AI, or parser-enrichment checks are implemented in
-Slice 3A.
+No layout, footer-position, semantic, AI, or parser-enrichment checks are
+implemented through Slice 3B1.
 
 ## Rule Source Classification
 
@@ -25,7 +30,8 @@ be high-confidence when the parser exposes the required signal.
 
 - Visible draft markers
 - Percentile wording should use `%ile`
-- Confidentiality / privacy statement presence and exact legal language
+- Confidentiality statement presence and exact legal language when the expected
+  text is locked
 - Title overflow beyond 3 lines
 - Footnote marker matching
 - Table header terminology for employee tables
