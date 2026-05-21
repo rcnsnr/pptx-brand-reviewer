@@ -35,6 +35,20 @@ Provided case-study source assets stay outside versioned source control.
 This repository should remain safe to share privately with reviewers without
 leaking local machine or internal framework details.
 
+## Frontend Development
+
+From the frontend app directory:
+
+```bash
+cd apps/web
+corepack pnpm install
+npm run dev
+```
+
+The web app calls the backend through its same-origin proxy route. Configure the
+backend target with server-only env var `ZAIGO_API_BASE_URL`; no browser-exposed
+API secret is required.
+
 ## Backend Development
 
 From the backend app directory:
