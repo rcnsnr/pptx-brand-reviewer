@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import os
 import re
 import shutil
 import subprocess
@@ -25,6 +26,11 @@ PNG_DPI = 96
 PNG_WIDTH_CAP = 960
 PNG_CONTENT_TYPE = "image/png"
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PDF_RENDER_TIMEOUT_ENV = "ZAIGO_PDF_RENDER_TIMEOUT_SECONDS"
+PNG_RENDER_TIMEOUT_ENV = "ZAIGO_PNG_RENDER_TIMEOUT_SECONDS"
+MAX_RENDERED_SLIDES_ENV = "ZAIGO_MAX_RENDERED_SLIDES"
+MAX_TOTAL_DATA_URL_BYTES_ENV = "ZAIGO_MAX_TOTAL_THUMBNAIL_DATA_URL_BYTES"
+MAX_PNG_BYTES_ENV = "ZAIGO_MAX_PNG_BYTES_PER_SLIDE"
 
 
 @dataclass(frozen=True)
@@ -60,6 +66,15 @@ class _PngDimensions:
     height_px: int
 
 
+@dataclass(frozen=True)
+class ThumbnailRenderConfig:
+    pdf_render_timeout_seconds: int = PDF_RENDER_TIMEOUT_SECONDS
+    png_render_timeout_seconds: int = PNG_RENDER_TIMEOUT_SECONDS
+    max_rendered_slides: int = MAX_RENDERED_SLIDES
+    max_png_bytes: int = MAX_PNG_BYTES
+    max_total_data_url_bytes: int = MAX_TOTAL_DATA_URL_BYTES
+
+
 _renderer_capability_cache: RendererCapability | None = None
 _renderer_capability_lock = Lock()
 
@@ -85,7 +100,8 @@ class ThumbnailRenderer:
         if not capability.available:
             return [_thumbnail_unavailable(capability.error_code) for _slide in slides]
 
-        render_count = min(len(slides), MAX_RENDERED_SLIDES)
+        config = thumbnail_render_config()
+        render_count = min(len(slides), config.max_rendered_slides)
         thumbnails = [_thumbnail_unavailable("render_slide_limit_exceeded") for _slide in slides]
         if render_count == 0:
             return thumbnails
@@ -106,6 +122,7 @@ class ThumbnailRenderer:
             deck_path=deck_path,
             profile_dir=profile_dir,
             pdf_dir=pdf_dir,
+            timeout_seconds=config.pdf_render_timeout_seconds,
         )
         if pdf_result.error_code is not None or pdf_result.pdf_path is None:
             return _apply_render_failure(thumbnails, render_count, pdf_result.error_code)
@@ -115,6 +132,7 @@ class ThumbnailRenderer:
             pdf_path=pdf_result.pdf_path,
             png_dir=png_dir,
             slide_count=render_count,
+            timeout_seconds=config.png_render_timeout_seconds,
         )
         if png_result.error_code is not None or png_result.png_paths_by_slide is None:
             return _apply_render_failure(thumbnails, render_count, png_result.error_code)
@@ -126,13 +144,13 @@ class ThumbnailRenderer:
                 thumbnails[slide_number - 1] = _thumbnail_failed("png_output_missing")
                 continue
 
-            thumbnail = _thumbnail_from_png(png_path)
+            thumbnail = _thumbnail_from_png(png_path, max_png_bytes=config.max_png_bytes)
             if thumbnail.status != "rendered" or thumbnail.data_url is None:
                 thumbnails[slide_number - 1] = thumbnail
                 continue
 
             next_total = total_data_url_bytes + len(thumbnail.data_url.encode("utf-8"))
-            if next_total > MAX_TOTAL_DATA_URL_BYTES:
+            if next_total > config.max_total_data_url_bytes:
                 for remaining_index in range(slide_number - 1, render_count):
                     thumbnails[remaining_index] = _thumbnail_unavailable(
                         "thumbnail_payload_budget_exceeded"
@@ -143,6 +161,37 @@ class ThumbnailRenderer:
             thumbnails[slide_number - 1] = thumbnail
 
         return thumbnails
+
+
+def thumbnail_render_config() -> ThumbnailRenderConfig:
+    return ThumbnailRenderConfig(
+        pdf_render_timeout_seconds=_positive_int_env(
+            PDF_RENDER_TIMEOUT_ENV, PDF_RENDER_TIMEOUT_SECONDS
+        ),
+        png_render_timeout_seconds=_positive_int_env(
+            PNG_RENDER_TIMEOUT_ENV, PNG_RENDER_TIMEOUT_SECONDS
+        ),
+        max_rendered_slides=_positive_int_env(MAX_RENDERED_SLIDES_ENV, MAX_RENDERED_SLIDES),
+        max_png_bytes=_positive_int_env(MAX_PNG_BYTES_ENV, MAX_PNG_BYTES),
+        max_total_data_url_bytes=_positive_int_env(
+            MAX_TOTAL_DATA_URL_BYTES_ENV, MAX_TOTAL_DATA_URL_BYTES
+        ),
+    )
+
+
+def _positive_int_env(name: str, default: int) -> int:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+
+    try:
+        parsed = int(value)
+    except ValueError:
+        return default
+
+    if parsed <= 0:
+        return default
+    return parsed
 
 
 def cached_renderer_capability() -> RendererCapability:
@@ -254,6 +303,7 @@ def _render_pdf(
     deck_path: Path,
     profile_dir: Path,
     pdf_dir: Path,
+    timeout_seconds: int,
 ) -> _PdfRenderResult:
     command = [
         office_binary_path,
@@ -268,7 +318,7 @@ def _render_pdf(
         str(pdf_dir),
         str(deck_path),
     ]
-    result = _run_command(command, timeout=PDF_RENDER_TIMEOUT_SECONDS)
+    result = _run_command(command, timeout=timeout_seconds)
     if result.timed_out:
         return _PdfRenderResult(error_code="pdf_render_timeout")
     if result.failed:
@@ -287,6 +337,7 @@ def _render_pngs(
     pdf_path: Path,
     png_dir: Path,
     slide_count: int,
+    timeout_seconds: int,
 ) -> _PngRenderResult:
     png_prefix = png_dir / "slide"
     command = [
@@ -303,7 +354,7 @@ def _render_pngs(
         str(pdf_path),
         str(png_prefix),
     ]
-    result = _run_command(command, timeout=PNG_RENDER_TIMEOUT_SECONDS)
+    result = _run_command(command, timeout=timeout_seconds)
     if result.timed_out:
         return _PngRenderResult(error_code="png_render_timeout")
     if result.failed:
@@ -356,8 +407,8 @@ def _collect_png_outputs(png_dir: Path, prefix_name: str) -> dict[int, Path]:
     return png_paths_by_slide
 
 
-def _thumbnail_from_png(png_path: Path) -> SlideThumbnail:
-    if png_path.stat().st_size > MAX_PNG_BYTES:
+def _thumbnail_from_png(png_path: Path, max_png_bytes: int) -> SlideThumbnail:
+    if png_path.stat().st_size > max_png_bytes:
         return _thumbnail_failed("thumbnail_payload_too_large")
 
     png_bytes = png_path.read_bytes()

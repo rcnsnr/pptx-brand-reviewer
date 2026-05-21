@@ -24,7 +24,7 @@ A simple modular monolith with two app surfaces:
   structure fields for text blocks, tables, charts, and source-note candidates
 - Rendering: Docker-hosted, capability-probed LibreOffice/poppler path; Slice
   4B2b adds first-12-slide PPTX -> PDF -> PNG thumbnail generation as a
-  reviewer aid
+  reviewer aid, and Slice 4B2d makes thumbnail timeouts/caps env-tunable
 - Frontend: Next.js + TypeScript
 
 ## Safety Constraints
@@ -39,3 +39,9 @@ A simple modular monolith with two app surfaces:
   is unavailable, slow, or conversion fails
 - Render free cold starts and shared CPU can make LibreOffice conversion slow or
   timeout; this degrades to the thumbnail fallback while findings remain usable
+- Render thumbnail timeout and payload guardrails can be tuned with environment
+  variables for the hosting tier; invalid values fall back to safe defaults.
+  Supported knobs: `ZAIGO_PDF_RENDER_TIMEOUT_SECONDS`,
+  `ZAIGO_PNG_RENDER_TIMEOUT_SECONDS`, `ZAIGO_MAX_RENDERED_SLIDES`,
+  `ZAIGO_MAX_TOTAL_THUMBNAIL_DATA_URL_BYTES`, and
+  `ZAIGO_MAX_PNG_BYTES_PER_SLIDE`.

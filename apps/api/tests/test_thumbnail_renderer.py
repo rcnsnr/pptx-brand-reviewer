@@ -216,6 +216,86 @@ def test_thumbnail_renderer_renders_png_data_url_with_request_local_profile(
     ]
 
 
+def test_thumbnail_renderer_uses_env_overrides_for_render_timeouts_and_slide_cap(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+    monkeypatch.setenv(thumbnail_renderer.PDF_RENDER_TIMEOUT_ENV, "90")
+    monkeypatch.setenv(thumbnail_renderer.PNG_RENDER_TIMEOUT_ENV, "22")
+    monkeypatch.setenv(thumbnail_renderer.MAX_RENDERED_SLIDES_ENV, "1")
+    timeouts: list[object] = []
+
+    def fake_run(args: list[str], **kwargs: object) -> CompletedProcess[str]:
+        timeouts.append(kwargs["timeout"])
+        return _successful_render_run(args)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(2), tmp_path)
+
+    assert [thumbnail.status for thumbnail in thumbnails] == ["rendered", "unavailable"]
+    assert thumbnails[1].error_code == "render_slide_limit_exceeded"
+    assert timeouts == [90, 22]
+
+
+def test_thumbnail_renderer_uses_env_override_for_png_byte_cap(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+    monkeypatch.setenv(thumbnail_renderer.MAX_PNG_BYTES_ENV, "4")
+    monkeypatch.setattr(subprocess, "run", _successful_render_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(2), tmp_path)
+
+    assert [thumbnail.status for thumbnail in thumbnails] == ["failed", "failed"]
+    assert {thumbnail.error_code for thumbnail in thumbnails} == {"thumbnail_payload_too_large"}
+
+
+def test_thumbnail_renderer_uses_env_override_for_total_payload_cap(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+    monkeypatch.setenv(thumbnail_renderer.MAX_TOTAL_DATA_URL_BYTES_ENV, "30")
+    monkeypatch.setattr(subprocess, "run", _successful_render_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(2), tmp_path)
+
+    assert [thumbnail.status for thumbnail in thumbnails] == ["unavailable", "unavailable"]
+    assert {thumbnail.error_code for thumbnail in thumbnails} == {
+        "thumbnail_payload_budget_exceeded"
+    }
+
+
+def test_thumbnail_renderer_ignores_invalid_env_overrides(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+    monkeypatch.setenv(thumbnail_renderer.PDF_RENDER_TIMEOUT_ENV, "not-an-int")
+    monkeypatch.setenv(thumbnail_renderer.PNG_RENDER_TIMEOUT_ENV, "0")
+    monkeypatch.setenv(thumbnail_renderer.MAX_RENDERED_SLIDES_ENV, "-1")
+    monkeypatch.setenv(thumbnail_renderer.MAX_PNG_BYTES_ENV, "0")
+    monkeypatch.setenv(thumbnail_renderer.MAX_TOTAL_DATA_URL_BYTES_ENV, "-1")
+    timeouts: list[object] = []
+
+    def fake_run(args: list[str], **kwargs: object) -> CompletedProcess[str]:
+        timeouts.append(kwargs["timeout"])
+        return _successful_render_run(args)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", _slides(2), tmp_path)
+
+    assert [thumbnail.status for thumbnail in thumbnails] == ["rendered", "rendered"]
+    assert timeouts == [
+        thumbnail_renderer.PDF_RENDER_TIMEOUT_SECONDS,
+        thumbnail_renderer.PNG_RENDER_TIMEOUT_SECONDS,
+    ]
+
+
 def test_thumbnail_renderer_returns_failed_on_libreoffice_timeout(
     monkeypatch: MonkeyPatch,
     tmp_path: Path,
