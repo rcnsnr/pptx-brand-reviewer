@@ -21,6 +21,12 @@ The current backend implements only these text-first deterministic checks:
 No layout, footer-position, semantic, AI, or parser-enrichment checks are
 implemented through Slice 3B1.
 
+## Parser contract through Slice 3B2a
+
+The parser now exposes conservative OOXML structure fields for future rules:
+text blocks, table rows/cells, chart relationships, and source-note text
+candidates. Slice 3B2a does not add new findings or layout/render claims.
+
 ## Rule Source Classification
 
 ### Guideline-backed

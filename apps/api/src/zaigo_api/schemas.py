@@ -69,12 +69,66 @@ class Finding(BaseModel):
     brand_rule: BrandRule
 
 
+class BoundingBoxEmu(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    x: int = Field(ge=0)
+    y: int = Field(ge=0)
+    cx: int = Field(ge=0)
+    cy: int = Field(ge=0)
+
+
+class TextBlockAnalysis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    block_id: str
+    text: str
+    paragraphs: list[str] = Field(default_factory=list)
+    explicit_line_count: int = Field(ge=0)
+    placeholder_type: str | None = None
+    bbox_emu: BoundingBoxEmu | None = None
+
+
+class TableCellAnalysis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    row_index: int = Field(ge=0)
+    column_index: int = Field(ge=0)
+    text: str
+
+
+class TableRowAnalysis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    row_index: int = Field(ge=0)
+    cells: list[TableCellAnalysis] = Field(default_factory=list)
+
+
+class TableAnalysis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    table_index: int = Field(ge=0)
+    rows: list[TableRowAnalysis] = Field(default_factory=list)
+
+
+class ChartAnalysis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    chart_index: int = Field(ge=0)
+    relationship_id: str
+    target: str | None = None
+
+
 class SlideAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     slide_number: int = Field(ge=1)
     title: str | None = None
     text_fragments: list[str] = Field(default_factory=list)
+    text_blocks: list[TextBlockAnalysis] = Field(default_factory=list)
+    tables: list[TableAnalysis] = Field(default_factory=list)
+    charts: list[ChartAnalysis] = Field(default_factory=list)
+    source_note_candidates: list[str] = Field(default_factory=list)
     notes_present: bool = False
     shape_count: int = 0
     table_count: int = 0

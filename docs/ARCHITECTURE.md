@@ -20,6 +20,8 @@ A simple modular monolith with two app surfaces:
 
 - Backend: FastAPI + Python
 - PPTX parsing: `python-pptx` plus direct OOXML parsing where needed
+- Parser contract: preserves flat text metadata and adds conservative OOXML
+  structure fields for text blocks, tables, charts, and source-note candidates
 - Rendering: Linux-compatible LibreOffice-based path
 - Frontend: Next.js + TypeScript
 

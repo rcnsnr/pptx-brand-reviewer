@@ -69,6 +69,14 @@ def test_upload_accepts_minimal_pptx_and_returns_deck_analysis() -> None:
     assert body["data"]["slide_count"] == 1
     assert body["data"]["analysis_status"] == "analyzed"
     assert body["data"]["slides"][0]["slide_number"] == 1
+    assert body["data"]["slides"][0]["text_blocks"][0]["paragraphs"] == [
+        "Synthetic title",
+        "DRAFT Percentile summary",
+        "These materials are confidential",
+    ]
+    assert body["data"]["slides"][0]["tables"] == []
+    assert body["data"]["slides"][0]["charts"] == []
+    assert body["data"]["slides"][0]["source_note_candidates"] == []
     assert [finding["rule_key"] for finding in body["data"]["findings"]] == [
         "visible_draft_marker",
         "percentile_should_use_ile",

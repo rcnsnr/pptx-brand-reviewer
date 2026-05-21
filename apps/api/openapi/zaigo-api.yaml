@@ -134,10 +134,98 @@ components:
             type: string
         brand_rule:
           $ref: '#/components/schemas/BrandRule'
+    BoundingBoxEmu:
+      type: object
+      additionalProperties: false
+      required: [x, y, cx, cy]
+      properties:
+        x:
+          type: integer
+          minimum: 0
+        y:
+          type: integer
+          minimum: 0
+        cx:
+          type: integer
+          minimum: 0
+        cy:
+          type: integer
+          minimum: 0
+    TextBlockAnalysis:
+      type: object
+      additionalProperties: false
+      required: [block_id, text, paragraphs, explicit_line_count]
+      properties:
+        block_id:
+          type: string
+        text:
+          type: string
+        paragraphs:
+          type: array
+          items:
+            type: string
+        explicit_line_count:
+          type: integer
+          minimum: 0
+        placeholder_type:
+          type: [string, 'null']
+        bbox_emu:
+          anyOf:
+            - $ref: '#/components/schemas/BoundingBoxEmu'
+            - type: 'null'
+    TableCellAnalysis:
+      type: object
+      additionalProperties: false
+      required: [row_index, column_index, text]
+      properties:
+        row_index:
+          type: integer
+          minimum: 0
+        column_index:
+          type: integer
+          minimum: 0
+        text:
+          type: string
+    TableRowAnalysis:
+      type: object
+      additionalProperties: false
+      required: [row_index, cells]
+      properties:
+        row_index:
+          type: integer
+          minimum: 0
+        cells:
+          type: array
+          items:
+            $ref: '#/components/schemas/TableCellAnalysis'
+    TableAnalysis:
+      type: object
+      additionalProperties: false
+      required: [table_index, rows]
+      properties:
+        table_index:
+          type: integer
+          minimum: 0
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/TableRowAnalysis'
+    ChartAnalysis:
+      type: object
+      additionalProperties: false
+      required: [chart_index, relationship_id]
+      properties:
+        chart_index:
+          type: integer
+          minimum: 0
+        relationship_id:
+          type: string
+        target:
+          type: [string, 'null']
     SlideAnalysis:
       type: object
       additionalProperties: false
-      required: [slide_number, notes_present, shape_count, table_count, findings]
+      required: [slide_number, text_fragments, text_blocks, tables, charts, source_note_candidates, notes_present, shape_count, table_count, findings]
       properties:
         slide_number:
           type: integer
@@ -145,6 +233,22 @@ components:
         title:
           type: [string, 'null']
         text_fragments:
+          type: array
+          items:
+            type: string
+        text_blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/TextBlockAnalysis'
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/TableAnalysis'
+        charts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChartAnalysis'
+        source_note_candidates:
           type: array
           items:
             type: string
