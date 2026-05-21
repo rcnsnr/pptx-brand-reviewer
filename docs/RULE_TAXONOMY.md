@@ -37,8 +37,9 @@ or `failed`; it does not add layout/render-based rules or visual overlap claims.
 
 The backend can render first-12-slide PPTX thumbnails through a Docker-hosted
 LibreOffice -> PDF -> PNG path when capability is available. These thumbnails
-are reviewer aids only: conversion failures fall back to the thumbnail status
-contract and no visual/layout findings are generated.
+are best-effort reviewer aids only: Render free cold starts, shared CPU, or
+conversion timeouts fall back to the thumbnail status contract; findings remain
+text-first and no visual/layout findings are generated.
 
 ## Rule Source Classification
 

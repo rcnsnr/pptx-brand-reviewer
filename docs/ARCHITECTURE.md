@@ -33,7 +33,9 @@ A simple modular monolith with two app surfaces:
 - Secrets live in env vars only
 - App must remain usable without AI
 - Repo must not contain internal framework-specific private surfaces
+- Thumbnail generation is a best-effort reviewer aid, not a visual/layout
+  compliance signal
 - Thumbnail generation must not make deck upload fail when rendering capability
-  is unavailable or conversion fails
-- Render free cold starts can be slower with the Docker image and LibreOffice
-  runtime packages; this is accepted for the case-study demo
+  is unavailable, slow, or conversion fails
+- Render free cold starts and shared CPU can make LibreOffice conversion slow or
+  timeout; this degrades to the thumbnail fallback while findings remain usable

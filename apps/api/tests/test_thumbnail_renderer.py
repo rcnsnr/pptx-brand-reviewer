@@ -176,9 +176,11 @@ def test_thumbnail_renderer_renders_png_data_url_with_request_local_profile(
 ) -> None:
     _set_available_capability(monkeypatch)
     commands: list[list[str]] = []
+    timeouts: list[object] = []
 
     def fake_run(args: list[str], **kwargs: object) -> CompletedProcess[str]:
         commands.append(args)
+        timeouts.append(kwargs["timeout"])
         assert kwargs["check"] is False
         assert kwargs["capture_output"] is True
         assert kwargs["text"] is True
@@ -208,6 +210,10 @@ def test_thumbnail_renderer_renders_png_data_url_with_request_local_profile(
     assert commands[1][0] == "/usr/bin/pdftoppm"
     assert commands[1][commands[1].index("-r") + 1] == "96"
     assert commands[1][commands[1].index("-scale-to") + 1] == "960"
+    assert timeouts == [
+        thumbnail_renderer.PDF_RENDER_TIMEOUT_SECONDS,
+        thumbnail_renderer.PNG_RENDER_TIMEOUT_SECONDS,
+    ]
 
 
 def test_thumbnail_renderer_returns_failed_on_libreoffice_timeout(
