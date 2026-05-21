@@ -22,8 +22,9 @@ A simple modular monolith with two app surfaces:
 - PPTX parsing: `python-pptx` plus direct OOXML parsing where needed
 - Parser contract: preserves flat text metadata and adds conservative OOXML
   structure fields for text blocks, tables, charts, and source-note candidates
-- Rendering: capability-probed LibreOffice path; Slice 4B1 exposes only the
-  thumbnail contract and safe `unavailable` fallback, not full PDF/PNG rendering
+- Rendering: Docker-hosted, capability-probed LibreOffice/poppler path; Slice
+  4B2a proves runtime capability and cached fallback behavior, not full PDF/PNG
+  thumbnail generation
 - Frontend: Next.js + TypeScript
 
 ## Safety Constraints
@@ -34,3 +35,5 @@ A simple modular monolith with two app surfaces:
 - Repo must not contain internal framework-specific private surfaces
 - Thumbnail generation must not make deck upload fail when rendering capability
   is unavailable
+- Render free cold starts can be slower with the Docker image and LibreOffice
+  runtime packages; this is accepted for the case-study demo

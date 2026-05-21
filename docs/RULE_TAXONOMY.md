@@ -33,6 +33,12 @@ Slides may carry an optional thumbnail status contract for reviewer UI support.
 Slice 4B1 only reports whether thumbnail rendering is `rendered`, `unavailable`,
 or `failed`; it does not add layout/render-based rules or visual overlap claims.
 
+## Runtime capability through Slice 4B2a
+
+The backend runtime can be containerized with LibreOffice and poppler capability
+checks for future thumbnail generation. Slice 4B2a still does not generate
+rendered thumbnail images or add visual/layout findings.
+
 ## Rule Source Classification
 
 ### Guideline-backed

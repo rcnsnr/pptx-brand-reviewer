@@ -56,6 +56,7 @@ def test_upload_rejects_non_pptx() -> None:
 def test_upload_accepts_minimal_pptx_and_returns_deck_analysis(
     monkeypatch: MonkeyPatch,
 ) -> None:
+    thumbnail_renderer.reset_renderer_capability_cache()
     monkeypatch.setattr(thumbnail_renderer, "_find_office_binary", lambda: None)
 
     response = client.post(
