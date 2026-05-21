@@ -22,7 +22,8 @@ A simple modular monolith with two app surfaces:
 - PPTX parsing: `python-pptx` plus direct OOXML parsing where needed
 - Parser contract: preserves flat text metadata and adds conservative OOXML
   structure fields for text blocks, tables, charts, and source-note candidates
-- Rendering: Linux-compatible LibreOffice-based path
+- Rendering: capability-probed LibreOffice path; Slice 4B1 exposes only the
+  thumbnail contract and safe `unavailable` fallback, not full PDF/PNG rendering
 - Frontend: Next.js + TypeScript
 
 ## Safety Constraints
@@ -31,3 +32,5 @@ A simple modular monolith with two app surfaces:
 - Secrets live in env vars only
 - App must remain usable without AI
 - Repo must not contain internal framework-specific private surfaces
+- Thumbnail generation must not make deck upload fail when rendering capability
+  is unavailable

@@ -6,9 +6,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
-from zaigo_api.schemas import DeckAnalysis, Envelope, Meta
+from zaigo_api.schemas import DeckAnalysis, Envelope, Meta, SlideAnalysis, SlideThumbnail
 from zaigo_api.services.pptx_parser import PptxParseError, parse_deck
 from zaigo_api.services.rules import analyze_deck
+from zaigo_api.services.thumbnail_renderer import render_slide_thumbnails
 from zaigo_api.services.workdir import deck_workdir
 from zaigo_api.utils import now_utc, request_id_from
 
@@ -74,6 +75,10 @@ def upload_deck(request: Request, file: Annotated[UploadFile, File()]) -> Envelo
                 "file",
                 "parse_failed",
             ) from exc
+        parsed_slides = _slides_with_thumbnails(
+            parsed.slides,
+            render_slide_thumbnails(target, parsed.slides, workdir),
+        )
 
     parsed_analysis = DeckAnalysis(
         deck_id=deck_id,
@@ -82,7 +87,7 @@ def upload_deck(request: Request, file: Annotated[UploadFile, File()]) -> Envelo
         file_size_bytes=file_size_bytes,
         slide_count=parsed.slide_count,
         analysis_status="parsed",
-        slides=parsed.slides,
+        slides=parsed_slides,
         findings=[],
     )
     analyzed = analyze_deck(parsed_analysis)
@@ -91,3 +96,18 @@ def upload_deck(request: Request, file: Annotated[UploadFile, File()]) -> Envelo
         error=None,
         meta=Meta(request_id=request_id, timestamp=now_utc()),
     )
+
+
+def _slides_with_thumbnails(
+    slides: list[SlideAnalysis],
+    thumbnails: list[SlideThumbnail],
+) -> list[SlideAnalysis]:
+    merged: list[SlideAnalysis] = []
+    for slide_index, slide in enumerate(slides):
+        thumbnail = (
+            thumbnails[slide_index]
+            if slide_index < len(thumbnails)
+            else SlideThumbnail(status="failed", error_code="thumbnail_result_missing")
+        )
+        merged.append(slide.model_copy(update={"thumbnail": thumbnail}))
+    return merged

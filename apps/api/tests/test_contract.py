@@ -4,8 +4,10 @@ import io
 import zipfile
 
 from fastapi.testclient import TestClient
+from pytest import MonkeyPatch
 
 from zaigo_api.main import app
+from zaigo_api.services import thumbnail_renderer
 
 client = TestClient(app)
 
@@ -51,7 +53,11 @@ def test_upload_rejects_non_pptx() -> None:
     assert response.json()["error"]["code"] == "expected_a_pptx_file"
 
 
-def test_upload_accepts_minimal_pptx_and_returns_deck_analysis() -> None:
+def test_upload_accepts_minimal_pptx_and_returns_deck_analysis(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(thumbnail_renderer, "_find_office_binary", lambda: None)
+
     response = client.post(
         "/decks",
         files={
@@ -74,6 +80,14 @@ def test_upload_accepts_minimal_pptx_and_returns_deck_analysis() -> None:
         "DRAFT Percentile summary",
         "These materials are confidential",
     ]
+    assert body["data"]["slides"][0]["thumbnail"] == {
+        "status": "unavailable",
+        "content_type": None,
+        "width_px": None,
+        "height_px": None,
+        "data_url": None,
+        "error_code": "renderer_binary_not_found",
+    }
     assert body["data"]["slides"][0]["tables"] == []
     assert body["data"]["slides"][0]["charts"] == []
     assert body["data"]["slides"][0]["source_note_candidates"] == []
@@ -93,3 +107,9 @@ def test_openapi_contract_contains_expected_paths() -> None:
     assert "/health" in spec["paths"]
     assert "/decks" in spec["paths"]
     assert spec["paths"]["/decks"]["post"]["responses"]["201"]["content"]["application/json"]
+    thumbnail_schema = spec["components"]["schemas"]["SlideThumbnail"]
+    assert thumbnail_schema["properties"]["status"]["enum"] == [
+        "rendered",
+        "unavailable",
+        "failed",
+    ]

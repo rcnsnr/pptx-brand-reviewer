@@ -119,6 +119,17 @@ class ChartAnalysis(BaseModel):
     target: str | None = None
 
 
+class SlideThumbnail(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["rendered", "unavailable", "failed"]
+    content_type: str | None = None
+    width_px: int | None = Field(default=None, ge=1)
+    height_px: int | None = Field(default=None, ge=1)
+    data_url: str | None = None
+    error_code: str | None = None
+
+
 class SlideAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -129,6 +140,7 @@ class SlideAnalysis(BaseModel):
     tables: list[TableAnalysis] = Field(default_factory=list)
     charts: list[ChartAnalysis] = Field(default_factory=list)
     source_note_candidates: list[str] = Field(default_factory=list)
+    thumbnail: SlideThumbnail | None = None
     notes_present: bool = False
     shape_count: int = 0
     table_count: int = 0

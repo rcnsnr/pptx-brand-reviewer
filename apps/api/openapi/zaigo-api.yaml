@@ -222,6 +222,26 @@ components:
           type: string
         target:
           type: [string, 'null']
+    SlideThumbnail:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [rendered, unavailable, failed]
+        content_type:
+          type: [string, 'null']
+        width_px:
+          type: [integer, 'null']
+          minimum: 1
+        height_px:
+          type: [integer, 'null']
+          minimum: 1
+        data_url:
+          type: [string, 'null']
+        error_code:
+          type: [string, 'null']
     SlideAnalysis:
       type: object
       additionalProperties: false
@@ -252,6 +272,10 @@ components:
           type: array
           items:
             type: string
+        thumbnail:
+          anyOf:
+            - $ref: '#/components/schemas/SlideThumbnail'
+            - type: 'null'
         notes_present:
           type: boolean
         shape_count:

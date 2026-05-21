@@ -27,6 +27,12 @@ The parser now exposes conservative OOXML structure fields for future rules:
 text blocks, table rows/cells, chart relationships, and source-note text
 candidates. Slice 3B2a does not add new findings or layout/render claims.
 
+## Thumbnail contract through Slice 4B1
+
+Slides may carry an optional thumbnail status contract for reviewer UI support.
+Slice 4B1 only reports whether thumbnail rendering is `rendered`, `unavailable`,
+or `failed`; it does not add layout/render-based rules or visual overlap claims.
+
 ## Rule Source Classification
 
 ### Guideline-backed

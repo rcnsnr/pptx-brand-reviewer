@@ -145,4 +145,5 @@ def test_parse_deck_extracts_slide_text_metadata_and_notes() -> None:
     assert slide.charts[0].relationship_id == "rId2"
     assert slide.charts[0].target == "ppt/charts/chart1.xml"
     assert slide.source_note_candidates == ["Source: Synthetic public filing"]
+    assert slide.thumbnail is None
     assert slide.findings == []
