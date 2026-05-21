@@ -19,7 +19,8 @@ def _build_minimal_pptx() -> bytes:
         <p:spTree>
           <p:sp>
             <p:txBody>
-              <a:p><a:r><a:t>Sample title</a:t></a:r></a:p>
+              <a:p><a:r><a:t>Synthetic title</a:t></a:r></a:p>
+              <a:p><a:r><a:t>DRAFT Percentile summary</a:t></a:r></a:p>
             </p:txBody>
           </p:sp>
         </p:spTree>
@@ -54,7 +55,7 @@ def test_upload_accepts_minimal_pptx_and_returns_deck_analysis() -> None:
         "/decks",
         files={
             "file": (
-                "sample.pptx",
+                "synthetic.pptx",
                 _build_minimal_pptx(),
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             )
@@ -63,11 +64,18 @@ def test_upload_accepts_minimal_pptx_and_returns_deck_analysis() -> None:
     assert response.status_code == 201
     body = response.json()
     assert body["error"] is None
-    assert body["data"]["original_filename"] == "sample.pptx"
+    assert body["data"]["original_filename"] == "synthetic.pptx"
     assert body["data"]["slide_count"] == 1
-    assert body["data"]["analysis_status"] == "parsed"
+    assert body["data"]["analysis_status"] == "analyzed"
     assert body["data"]["slides"][0]["slide_number"] == 1
-    assert body["data"]["slides"][0]["findings"] == []
+    assert [finding["rule_key"] for finding in body["data"]["findings"]] == [
+        "visible_draft_marker",
+        "percentile_should_use_ile",
+    ]
+    assert [finding["rule_key"] for finding in body["data"]["slides"][0]["findings"]] == [
+        "visible_draft_marker",
+        "percentile_should_use_ile",
+    ]
 
 
 def test_openapi_contract_contains_expected_paths() -> None:

@@ -5,6 +5,52 @@
 Default to conservative, deterministic, high-confidence findings.
 Heuristic or AI-assisted findings must be labeled clearly and kept secondary.
 
+## Implemented in Slice 3A
+
+The current backend implements only these text-first deterministic checks:
+
+1. Visible `DRAFT` markers in extracted slide text
+2. `Percentile` wording that should use `%ile`
+3. Duplicate finding collapse for the same slide and rule
+
+No layout, footer, semantic, AI, or parser-enrichment checks are implemented in
+Slice 3A.
+
+## Rule Source Classification
+
+### Guideline-backed
+
+Rules in this group are directly supported by `ACME-brand-guidelines.md` and can
+be high-confidence when the parser exposes the required signal.
+
+- Visible draft markers
+- Percentile wording should use `%ile`
+- Confidentiality / privacy statement presence and exact legal language
+- Title overflow beyond 3 lines
+- Footnote marker matching
+- Table header terminology for employee tables
+
+### Sample-backed / inferred
+
+Rules in this group are observed in annotated samples or cross-slide consistency
+notes. They should not be treated as hard brand rules without additional
+confirmation.
+
+- Key / legend terminology consistency
+- Key / legend item order consistency
+- Client-name consistency such as `Goofy` vs longer variants
+- First-column margin expectations beyond the written guideline
+- Revenue scale label expectations where the guideline marks the idea as
+  informative or TODO
+
+### Unsupported / ambiguous
+
+Rules in this group need more source evidence before implementation.
+
+- Company-name punctuation fixes without a canonical company-name source
+- Business-content judgment such as whether merged rationale cells are intended
+- Visual spacing or overlap judgments without rendering or layout support
+
 ## Initial Deterministic Rule Families
 
 1. Visible draft markers

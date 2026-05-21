@@ -8,6 +8,7 @@ from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
 from zaigo_api.schemas import DeckAnalysis, Envelope, Meta
 from zaigo_api.services.pptx_parser import PptxParseError, parse_deck
+from zaigo_api.services.rules import analyze_deck
 from zaigo_api.services.workdir import deck_workdir
 from zaigo_api.utils import now_utc, request_id_from
 
@@ -74,7 +75,7 @@ def upload_deck(request: Request, file: Annotated[UploadFile, File()]) -> Envelo
                 "parse_failed",
             ) from exc
 
-    analysis = DeckAnalysis(
+    parsed_analysis = DeckAnalysis(
         deck_id=deck_id,
         original_filename=cleaned_name,
         uploaded_at=now_utc(),
@@ -84,8 +85,9 @@ def upload_deck(request: Request, file: Annotated[UploadFile, File()]) -> Envelo
         slides=parsed.slides,
         findings=[],
     )
+    analyzed = analyze_deck(parsed_analysis)
     return Envelope[DeckAnalysis](
-        data=analysis,
+        data=analyzed,
         error=None,
         meta=Meta(request_id=request_id, timestamp=now_utc()),
     )

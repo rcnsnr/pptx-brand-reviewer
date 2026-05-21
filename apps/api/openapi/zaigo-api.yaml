@@ -31,7 +31,7 @@ paths:
                   format: binary
       responses:
         '201':
-          description: Deck uploaded
+          description: Deck uploaded and analyzed
           content:
             application/json:
               schema:
