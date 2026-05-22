@@ -51,7 +51,7 @@ API secret is required.
 
 Render builds use pnpm with dependency build scripts ignored for deterministic
 free-tier deploys; the repo explicitly suppresses known optional native build
-script prompts for Next.js transitive dependencies.
+script prompts for Next.js transitive dependencies via pnpm build-script policy.
 
 ## Backend Development
 
