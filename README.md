@@ -4,14 +4,14 @@ Private case-study repository for a low-noise PPTX brand-compliance reviewer.
 
 ## Current Status
 
-This repository is bootstrapped for implementation.
-The first goal is a working vertical slice:
+The current vertical slice supports:
 
 1. PPTX upload
 2. Slide parsing
 3. Deterministic high-confidence findings
 4. Reviewer-friendly per-slide review UI
 5. Password-protected demo deployment
+6. Best-effort slide thumbnails as reviewer aids
 
 ## Principles
 
@@ -20,11 +20,12 @@ The first goal is a working vertical slice:
 - Explainable findings
 - No hardcoding to the provided decks
 - No private case assets committed to git
+- Uploaded PPTX files are processed transiently, not exposed as public assets
 
-## Planned Structure
+## Structure
 
-- `apps/api/` - backend parsing and findings pipeline
-- `apps/web/` - review UI
+- `apps/api/` - FastAPI parsing, findings, and thumbnail pipeline
+- `apps/web/` - Next.js reviewer UI and same-origin API proxy
 - `docs/` - architecture, plan, rule taxonomy, checklist
 - `samples/` - local-only test assets and future synthetic fixtures
 - `scripts/` - local helper scripts
@@ -49,6 +50,13 @@ The web app calls the backend through its same-origin proxy route. Configure the
 backend target with server-only env var `ZAIGO_API_BASE_URL`; no browser-exposed
 API secret is required.
 
+Frontend auth/env names:
+
+- `APP_PASSWORD` - demo password used by the frontend login route
+- `APP_AUTH_SECRET` - server-only HMAC signing secret for the session cookie
+- `ZAIGO_BACKEND_PROXY_SECRET` - server-only secret forwarded by the web proxy
+  to the backend `/decks` endpoint
+
 Render builds use pnpm with dependency build scripts ignored for deterministic
 free-tier deploys; the repo explicitly suppresses known optional native build
 script prompts for Next.js transitive dependencies via pnpm build-script policy.
@@ -63,6 +71,16 @@ uv sync --extra dev
 uv run uvicorn zaigo_api.main:app --reload --host 127.0.0.1 --port ${API_PORT:-8000}
 ```
 
+Backend env names:
+
+- `ZAIGO_PROXY_SHARED_SECRET` - if set, backend `/decks` requires matching
+  `X-Zaigo-Proxy-Secret` from the frontend proxy
+- `ZAIGO_PDF_RENDER_TIMEOUT_SECONDS` - best-effort thumbnail PDF conversion timeout
+- `ZAIGO_PNG_RENDER_TIMEOUT_SECONDS` - best-effort thumbnail PNG conversion timeout
+- `ZAIGO_MAX_RENDERED_SLIDES` - max slides rendered as thumbnails
+- `ZAIGO_MAX_TOTAL_THUMBNAIL_DATA_URL_BYTES` - total thumbnail payload budget
+- `ZAIGO_MAX_PNG_BYTES_PER_SLIDE` - per-slide PNG payload budget
+
 Run the current backend checks:
 
 ```bash
@@ -71,7 +89,16 @@ uv run pytest -q
 PYTHONPATH=src uv run python -m compileall -q src tests
 ```
 
-Current backend scope is contract and parser scaffold only: upload, health,
-normalized response models, temporary workdir handling, slide count, text
-fragments, shape/table counts, and a notes-present hook. Rule logic, AI,
-frontend, password gate, and deployment are intentionally out of this slice.
+## Demo Deployment Notes
+
+The deployed app is password protected at the frontend. The backend health check
+remains public, while direct backend `/decks` access is blocked when
+`ZAIGO_PROXY_SHARED_SECRET` is configured.
+
+Render free-tier trade-offs are intentional for this case study:
+
+- services can sleep when idle, so first access may have cold-start latency;
+- real deck analysis can take around 1-2 minutes when thumbnails are rendered;
+- thumbnail rendering is a best-effort reviewer aid and does not change finding
+  logic;
+- thumbnail failure should not block slide-level findings.

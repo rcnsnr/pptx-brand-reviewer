@@ -10,6 +10,7 @@ from zaigo_api.main import app
 from zaigo_api.services import thumbnail_renderer
 
 client = TestClient(app)
+PROXY_SECRET = "test-proxy-secret"
 
 
 def _build_minimal_pptx() -> bytes:
@@ -37,8 +38,26 @@ def _build_minimal_pptx() -> bytes:
     return buffer.getvalue()
 
 
-def test_health_returns_envelope() -> None:
+def _minimal_pptx_files() -> dict[str, tuple[str, bytes, str]]:
+    return {
+        "file": (
+            "synthetic.pptx",
+            _build_minimal_pptx(),
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        )
+    }
+
+
+def _disable_thumbnail_rendering(monkeypatch: MonkeyPatch) -> None:
+    thumbnail_renderer.reset_renderer_capability_cache()
+    monkeypatch.setattr(thumbnail_renderer, "_find_office_binary", lambda: None)
+
+
+def test_health_returns_envelope(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setenv("ZAIGO_PROXY_SHARED_SECRET", PROXY_SECRET)
+
     response = client.get("/health", headers={"x-request-id": "req_test_1"})
+
     assert response.status_code == 200
     body = response.json()
     assert body["data"]["status"] == "ok"
@@ -47,28 +66,49 @@ def test_health_returns_envelope() -> None:
     assert body["meta"]["request_id"] == "req_test_1"
 
 
-def test_upload_rejects_non_pptx() -> None:
+def test_upload_rejects_non_pptx(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.delenv("ZAIGO_PROXY_SHARED_SECRET", raising=False)
+
     response = client.post("/decks", files={"file": ("notes.txt", b"hello", "text/plain")})
+
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "expected_a_pptx_file"
+
+
+def test_upload_requires_proxy_secret_when_configured(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setenv("ZAIGO_PROXY_SHARED_SECRET", PROXY_SECRET)
+
+    response = client.post("/decks", files=_minimal_pptx_files())
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "proxy_secret_required"
+
+
+def test_upload_rejects_wrong_proxy_secret_when_configured(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setenv("ZAIGO_PROXY_SHARED_SECRET", PROXY_SECRET)
+
+    response = client.post(
+        "/decks",
+        headers={"x-zaigo-proxy-secret": "wrong-secret"},
+        files=_minimal_pptx_files(),
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "proxy_secret_required"
 
 
 def test_upload_accepts_minimal_pptx_and_returns_deck_analysis(
     monkeypatch: MonkeyPatch,
 ) -> None:
-    thumbnail_renderer.reset_renderer_capability_cache()
-    monkeypatch.setattr(thumbnail_renderer, "_find_office_binary", lambda: None)
+    monkeypatch.setenv("ZAIGO_PROXY_SHARED_SECRET", PROXY_SECRET)
+    _disable_thumbnail_rendering(monkeypatch)
 
     response = client.post(
         "/decks",
-        files={
-            "file": (
-                "synthetic.pptx",
-                _build_minimal_pptx(),
-                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            )
-        },
+        headers={"x-zaigo-proxy-secret": PROXY_SECRET},
+        files=_minimal_pptx_files(),
     )
+
     assert response.status_code == 201
     body = response.json()
     assert body["error"] is None

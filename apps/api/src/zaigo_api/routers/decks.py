@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import hmac
+import os
 import uuid
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 
 from zaigo_api.schemas import DeckAnalysis, Envelope, Meta, SlideAnalysis, SlideThumbnail
 from zaigo_api.services.pptx_parser import PptxParseError, parse_deck
@@ -25,6 +27,24 @@ def _clean_filename(filename: str) -> str:
     return Path(filename).name or "uploaded.pptx"
 
 
+def require_proxy_secret(request: Request) -> None:
+    expected_secret = os.environ.get("ZAIGO_PROXY_SHARED_SECRET", "").strip()
+    if not expected_secret:
+        return
+
+    provided_secret = request.headers.get("x-zaigo-proxy-secret", "")
+    if not hmac.compare_digest(provided_secret, expected_secret):
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "proxy_secret_required",
+                "message": "Authorized proxy access is required.",
+                "details": [{"field": "x-zaigo-proxy-secret", "reason": "missing_or_invalid"}],
+                "retryable": False,
+            },
+        )
+
+
 def _invalid_pptx(code: str, message: str, field: str, reason: str) -> HTTPException:
     return HTTPException(
         status_code=422,
@@ -38,7 +58,11 @@ def _invalid_pptx(code: str, message: str, field: str, reason: str) -> HTTPExcep
 
 
 @router.post("", response_model=Envelope[DeckAnalysis], status_code=201)
-def upload_deck(request: Request, file: Annotated[UploadFile, File()]) -> Envelope[DeckAnalysis]:
+def upload_deck(
+    request: Request,
+    _proxy_guard: Annotated[None, Depends(require_proxy_secret)],
+    file: Annotated[UploadFile, File()],
+) -> Envelope[DeckAnalysis]:
     original_name = file.filename or "uploaded.pptx"
     if file.content_type not in PPTX_MIME_TYPES and not original_name.lower().endswith(".pptx"):
         raise _invalid_pptx(

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ProcessingState } from "@/components/processing-state";
 import { ReviewWorkspace } from "@/components/review-workspace";
 import { UploadCard } from "@/components/upload-card";
@@ -11,6 +12,7 @@ import type { DeckAnalysis, ReviewDecisionMap } from "@/lib/types";
 type UiState = "idle" | "processing" | "review";
 
 export default function HomePage() {
+  const router = useRouter();
   const [state, setState] = useState<UiState>("idle");
   const [deck, setDeck] = useState<DeckAnalysis | null>(null);
   const [initialDecisions, setInitialDecisions] = useState<ReviewDecisionMap>(
@@ -19,6 +21,12 @@ export default function HomePage() {
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
   const [startedAt, setStartedAt] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  async function handleSignOut(): Promise<void> {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/login");
+    router.refresh();
+  }
 
   async function handleUpload(file: File): Promise<void> {
     setErrorMessage(null);
@@ -53,6 +61,7 @@ export default function HomePage() {
           deck={deck}
           initialDecisions={initialDecisions}
           elapsedMs={elapsedMs}
+          onSignOut={handleSignOut}
           onReset={() => {
             setDeck(null);
             setInitialDecisions({});

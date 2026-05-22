@@ -14,6 +14,7 @@ type ReviewWorkspaceProps = {
   initialDecisions: ReviewDecisionMap;
   elapsedMs: number | null;
   onReset: () => void;
+  onSignOut: () => void;
 };
 
 export function ReviewWorkspace({
@@ -21,6 +22,7 @@ export function ReviewWorkspace({
   initialDecisions,
   elapsedMs,
   onReset,
+  onSignOut,
 }: ReviewWorkspaceProps) {
   const firstSlideNumber = deck.slides[0]?.slide_number ?? 1;
   const [selectedSlideNumber, setSelectedSlideNumber] =
@@ -57,6 +59,7 @@ export function ReviewWorkspace({
         reviewedCount={reviewedCount}
         elapsedMs={elapsedMs}
         onReset={onReset}
+        onSignOut={onSignOut}
       />
       <div className="grid gap-5 lg:grid-cols-[16rem_minmax(0,1fr)_24rem]">
         <SlideRail
@@ -80,11 +83,13 @@ function Header({
   reviewedCount,
   elapsedMs,
   onReset,
+  onSignOut,
 }: {
   deck: DeckAnalysis;
   reviewedCount: number;
   elapsedMs: number | null;
   onReset: () => void;
+  onSignOut: () => void;
 }) {
   return (
     <header className="rounded-[2rem] border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
@@ -114,6 +119,13 @@ function Header({
             onClick={onReset}
           >
             Upload another
+          </button>
+          <button
+            type="button"
+            className="rounded-full border border-[var(--border)] bg-white px-4 py-2 text-sm font-semibold text-[var(--muted-strong)] transition hover:bg-[var(--card-strong)]"
+            onClick={onSignOut}
+          >
+            Sign out
           </button>
         </div>
       </div>
