@@ -49,6 +49,9 @@ The web app calls the backend through its same-origin proxy route. Configure the
 backend target with server-only env var `ZAIGO_API_BASE_URL`; no browser-exposed
 API secret is required.
 
+Render builds use pnpm with dependency build scripts ignored for deterministic
+free-tier deploys.
+
 ## Backend Development
 
 From the backend app directory:
