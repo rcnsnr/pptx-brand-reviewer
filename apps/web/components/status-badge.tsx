@@ -17,9 +17,16 @@ export function SeverityBadge({ severity }: { severity: Severity }) {
 }
 
 export function ConfidenceBadge({ confidence }: { confidence: number }) {
+  const label =
+    confidence >= 0.9 ? "High" : confidence >= 0.7 ? "Medium" : "Low";
+
   return (
-    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-      {Math.round(confidence * 100)}% confidence
+    <span
+      className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800"
+      title="Rule confidence from deterministic checks, not an AI probability."
+      aria-label={`Rule confidence: ${label}. Not an AI probability.`}
+    >
+      {label} rule confidence
     </span>
   );
 }

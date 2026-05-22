@@ -99,22 +99,23 @@ def upload_deck(
                 "file",
                 "parse_failed",
             ) from exc
-        parsed_slides = _slides_with_thumbnails(
-            parsed.slides,
-            render_slide_thumbnails(target, parsed.slides, workdir),
+        parsed_analysis = DeckAnalysis(
+            deck_id=deck_id,
+            original_filename=cleaned_name,
+            uploaded_at=now_utc(),
+            file_size_bytes=file_size_bytes,
+            slide_count=parsed.slide_count,
+            analysis_status="parsed",
+            slides=parsed.slides,
+            findings=[],
         )
+        analyzed = analyze_deck(parsed_analysis)
+        analyzed_slides = _slides_with_thumbnails(
+            analyzed.slides,
+            render_slide_thumbnails(target, analyzed.slides, workdir),
+        )
+        analyzed = analyzed.model_copy(update={"slides": analyzed_slides})
 
-    parsed_analysis = DeckAnalysis(
-        deck_id=deck_id,
-        original_filename=cleaned_name,
-        uploaded_at=now_utc(),
-        file_size_bytes=file_size_bytes,
-        slide_count=parsed.slide_count,
-        analysis_status="parsed",
-        slides=parsed_slides,
-        findings=[],
-    )
-    analyzed = analyze_deck(parsed_analysis)
     return Envelope[DeckAnalysis](
         data=analyzed,
         error=None,

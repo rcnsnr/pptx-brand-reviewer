@@ -39,7 +39,11 @@ export function SlideRail({
                 Slide {slide.slide_number}
               </span>
               <span className="mt-1 block text-xs">
-                {findingCount === 1 ? "1 finding" : `${findingCount} findings`}
+                {findingCount === 0
+                  ? "No deterministic findings"
+                  : findingCount === 1
+                    ? "1 finding"
+                    : `${findingCount} findings`}
               </span>
             </button>
           );

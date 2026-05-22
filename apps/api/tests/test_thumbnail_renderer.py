@@ -7,7 +7,7 @@ from subprocess import CompletedProcess
 
 from pytest import MonkeyPatch
 
-from zaigo_api.schemas import SlideAnalysis
+from zaigo_api.schemas import BrandRule, Finding, SlideAnalysis
 from zaigo_api.services import thumbnail_renderer
 from zaigo_api.services.thumbnail_renderer import (
     ThumbnailRenderer,
@@ -21,6 +21,27 @@ _VALID_PNG = base64.b64decode(
 
 def _slides(count: int) -> list[SlideAnalysis]:
     return [SlideAnalysis(slide_number=slide_number) for slide_number in range(1, count + 1)]
+
+
+def _finding(slide_number: int) -> Finding:
+    rule = BrandRule(
+        rule_key="test_rule",
+        title="Test rule",
+        category="text",
+        description="Test rule.",
+        severity="medium",
+    )
+    return Finding(
+        finding_id=f"slide-{slide_number}:test_rule",
+        rule_key=rule.rule_key,
+        title=rule.title,
+        summary="Test finding.",
+        severity=rule.severity,
+        confidence=1.0,
+        slide_number=slide_number,
+        evidence=[],
+        brand_rule=rule,
+    )
 
 
 def _set_available_capability(monkeypatch: MonkeyPatch) -> None:
@@ -480,6 +501,29 @@ def test_thumbnail_renderer_enforces_total_payload_budget(
     assert {thumbnail.error_code for thumbnail in thumbnails} == {
         "thumbnail_payload_budget_exceeded"
     }
+
+
+def test_thumbnail_renderer_prioritizes_finding_slides_under_total_payload_budget(
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_available_capability(monkeypatch)
+    data_url_bytes = len(
+        f"data:image/png;base64,{base64.b64encode(_VALID_PNG).decode('ascii')}".encode()
+    )
+    monkeypatch.setattr(thumbnail_renderer, "MAX_TOTAL_DATA_URL_BYTES", data_url_bytes)
+    monkeypatch.setattr(subprocess, "run", _successful_render_run)
+    slides = [
+        SlideAnalysis(slide_number=1),
+        SlideAnalysis(slide_number=2, findings=[_finding(2)]),
+    ]
+
+    thumbnails = ThumbnailRenderer().render(tmp_path / "deck.pptx", slides, tmp_path)
+
+    assert thumbnails[0].status == "unavailable"
+    assert thumbnails[0].error_code == "thumbnail_payload_budget_exceeded"
+    assert thumbnails[1].status == "rendered"
+    assert thumbnails[1].data_url is not None
 
 
 def test_thumbnail_renderer_marks_slides_beyond_render_limit_unavailable(

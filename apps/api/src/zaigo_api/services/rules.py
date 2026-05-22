@@ -17,7 +17,7 @@ DRAFT_RULE = BrandRule(
 
 PERCENTILE_RULE = BrandRule(
     rule_key="percentile_should_use_ile",
-    title="Use %ile instead of Percentile",
+    title="Use `%ile` abbreviation",
     category="terminology",
     description="Flags Percentile wording when the expected shorthand is %ile.",
     severity="medium",
@@ -36,7 +36,7 @@ CONFIDENTIALITY_RULE = BrandRule(
 
 INCUMBENT_RULE = BrandRule(
     rule_key="incumbent_term_used",
-    title="Use Executive instead of Incumbent",
+    title="Use Executive terminology",
     category="terminology",
     description="Flags Incumbent wording where Executive is the preferred employee terminology.",
     severity="medium",
@@ -83,7 +83,7 @@ def _visible_draft_findings(slide: SlideAnalysis) -> list[Finding]:
             finding_id=_finding_id(slide.slide_number, DRAFT_RULE.rule_key),
             rule_key=DRAFT_RULE.rule_key,
             title=DRAFT_RULE.title,
-            summary="Visible DRAFT marker found in slide text.",
+            summary="Remove visible DRAFT markers before sharing the deck.",
             severity=DRAFT_RULE.severity,
             confidence=1.0,
             slide_number=slide.slide_number,
@@ -102,7 +102,7 @@ def _percentile_findings(slide: SlideAnalysis) -> list[Finding]:
             finding_id=_finding_id(slide.slide_number, PERCENTILE_RULE.rule_key),
             rule_key=PERCENTILE_RULE.rule_key,
             title=PERCENTILE_RULE.title,
-            summary="Use %ile instead of Percentile terminology.",
+            summary="Replace `Percentile` with `%ile` to match ACME terminology.",
             severity=PERCENTILE_RULE.severity,
             confidence=1.0,
             slide_number=slide.slide_number,
@@ -139,7 +139,9 @@ def _incumbent_findings(slide: SlideAnalysis) -> list[Finding]:
             finding_id=_finding_id(slide.slide_number, INCUMBENT_RULE.rule_key),
             rule_key=INCUMBENT_RULE.rule_key,
             title=INCUMBENT_RULE.title,
-            summary="Use Executive instead of Incumbent terminology.",
+            summary=(
+                "Replace `Incumbent` with `Executive` where employee-table terminology is expected."
+            ),
             severity=INCUMBENT_RULE.severity,
             confidence=0.75,
             slide_number=slide.slide_number,

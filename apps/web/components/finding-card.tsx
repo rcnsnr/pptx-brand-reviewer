@@ -12,14 +12,21 @@ export function FindingCard({
   decision,
   onDecision,
 }: FindingCardProps) {
+  const decisionLabel =
+    decision?.decision === "accepted"
+      ? "Accepted locally"
+      : decision?.decision === "rejected"
+        ? "Rejected locally"
+        : null;
+
   return (
     <article className="rounded-3xl border border-[var(--border)] bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
         <SeverityBadge severity={finding.severity} />
         <ConfidenceBadge confidence={finding.confidence} />
-        {decision ? (
+        {decisionLabel ? (
           <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
-            {decision.decision}
+            {decisionLabel}
           </span>
         ) : null}
       </div>
@@ -46,11 +53,11 @@ export function FindingCard({
 
       <details className="mt-4 rounded-2xl border border-[var(--border)] px-3 py-2 text-sm text-[var(--muted-strong)]">
         <summary className="cursor-pointer font-medium">
-          Technical detail
+          Technical details
         </summary>
         <dl className="mt-2 grid gap-1 text-xs">
           <div className="flex justify-between gap-4">
-            <dt>Rule key</dt>
+            <dt>Internal rule key</dt>
             <dd className="font-mono text-[var(--foreground)]">
               {finding.rule_key}
             </dd>
@@ -60,7 +67,7 @@ export function FindingCard({
             <dd>{finding.slide_number ?? "Deck-level"}</dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt>Category</dt>
+            <dt>Rule family</dt>
             <dd>{finding.brand_rule.category}</dd>
           </div>
         </dl>

@@ -42,6 +42,9 @@ conversion timeouts fall back to the thumbnail status contract; findings remain
 text-first and no visual/layout findings are generated. Hosting-specific
 thumbnail timeouts and payload caps can be tuned through environment variables;
 invalid values fall back to safe defaults and must not affect finding generation.
+When the thumbnail data URL budget is tight, slides with deterministic findings
+keep priority over slides with no findings; this is a reviewer-UX aid and still
+does not create visual/layout findings.
 
 ## Rule Source Classification
 
@@ -77,7 +80,8 @@ Rules in this group need more source evidence before implementation.
 
 - Company-name punctuation fixes without a canonical company-name source
 - Business-content judgment such as whether merged rationale cells are intended
-- Visual spacing or overlap judgments without rendering or layout support
+- Visual spacing or overlap judgments are not implemented in this MVP; they need
+  additional fidelity validation to avoid noisy false positives
 
 ## Initial Deterministic Rule Families
 

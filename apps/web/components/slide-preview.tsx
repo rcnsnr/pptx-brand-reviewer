@@ -1,8 +1,13 @@
-import { thumbnailDescription } from "@/lib/thumbnail";
+import {
+  thumbnailDescription,
+  thumbnailDiagnosticCode,
+  thumbnailStatusLabel,
+} from "@/lib/thumbnail";
 import type { SlideAnalysis } from "@/lib/types";
 
 export function SlidePreview({ slide }: { slide: SlideAnalysis }) {
   const thumbnail = slide.thumbnail;
+  const diagnosticCode = thumbnailDiagnosticCode(thumbnail);
   const imageDataUrl =
     thumbnail?.status === "rendered" &&
     thumbnail.content_type === "image/png" &&
@@ -25,7 +30,7 @@ export function SlidePreview({ slide }: { slide: SlideAnalysis }) {
           ) : null}
         </div>
         <span className="rounded-full border border-[var(--border)] bg-white px-3 py-1 text-xs font-medium text-[var(--muted-strong)]">
-          {thumbnail?.status ?? "not returned"}
+          {thumbnailStatusLabel(thumbnail?.status)}
         </span>
       </div>
 
@@ -44,12 +49,20 @@ export function SlidePreview({ slide }: { slide: SlideAnalysis }) {
               className="mx-auto mb-4 h-16 w-16 rounded-2xl bg-white/80 shadow-inner"
             />
             <p className="text-base font-semibold">
-              Thumbnail preview unavailable
+              Slide preview is not available
             </p>
             <p className="mt-2 text-sm leading-6 text-[var(--muted-strong)]">
               {thumbnailDescription(thumbnail)} Text findings are still
               available for review.
             </p>
+            {diagnosticCode ? (
+              <p className="mt-3 text-xs text-[var(--muted)]">
+                Diagnostic code:{" "}
+                <code className="rounded bg-white px-1.5 py-0.5">
+                  {diagnosticCode}
+                </code>
+              </p>
+            ) : null}
           </div>
         )}
       </div>

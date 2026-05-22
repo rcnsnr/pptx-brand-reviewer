@@ -138,27 +138,27 @@ class ThumbnailRenderer:
             return _apply_render_failure(thumbnails, render_count, png_result.error_code)
 
         total_data_url_bytes = 0
-        for slide_number in range(1, render_count + 1):
+        for slide_index in _thumbnail_assignment_order(slides, render_count):
+            slide_number = slide_index + 1
             png_path = png_result.png_paths_by_slide.get(slide_number)
             if png_path is None:
-                thumbnails[slide_number - 1] = _thumbnail_failed("png_output_missing")
+                thumbnails[slide_index] = _thumbnail_failed("png_output_missing")
                 continue
 
             thumbnail = _thumbnail_from_png(png_path, max_png_bytes=config.max_png_bytes)
             if thumbnail.status != "rendered" or thumbnail.data_url is None:
-                thumbnails[slide_number - 1] = thumbnail
+                thumbnails[slide_index] = thumbnail
                 continue
 
             next_total = total_data_url_bytes + len(thumbnail.data_url.encode("utf-8"))
             if next_total > config.max_total_data_url_bytes:
-                for remaining_index in range(slide_number - 1, render_count):
-                    thumbnails[remaining_index] = _thumbnail_unavailable(
-                        "thumbnail_payload_budget_exceeded"
-                    )
-                break
+                thumbnails[slide_index] = _thumbnail_unavailable(
+                    "thumbnail_payload_budget_exceeded"
+                )
+                continue
 
             total_data_url_bytes = next_total
-            thumbnails[slide_number - 1] = thumbnail
+            thumbnails[slide_index] = thumbnail
 
         return thumbnails
 
@@ -217,6 +217,17 @@ def render_slide_thumbnails(
         return ThumbnailRenderer().render(deck_path=deck_path, slides=slides, workdir=workdir)
     except Exception:
         return [_thumbnail_failed("thumbnail_renderer_exception") for _slide in slides]
+
+
+def _thumbnail_assignment_order(
+    slides: Sequence[SlideAnalysis],
+    render_count: int,
+) -> list[int]:
+    slide_indexes = list(range(render_count))
+    return sorted(
+        slide_indexes,
+        key=lambda slide_index: (not slides[slide_index].findings, slide_index),
+    )
 
 
 def _find_office_binary() -> str | None:

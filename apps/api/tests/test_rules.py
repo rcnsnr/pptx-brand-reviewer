@@ -45,7 +45,8 @@ def test_detect_findings_flags_percentile_terminology() -> None:
     assert len(findings) == 1
     finding = findings[0]
     assert finding.rule_key == "percentile_should_use_ile"
-    assert finding.summary == "Use %ile instead of Percentile terminology."
+    assert finding.title == "Use `%ile` abbreviation"
+    assert finding.summary == "Replace `Percentile` with `%ile` to match ACME terminology."
     assert finding.finding_id == "slide-2:percentile_should_use_ile"
     assert finding.evidence == ["90th Percentile benchmark"]
 
@@ -103,7 +104,11 @@ def test_detect_findings_flags_incumbent_without_header_claim() -> None:
     finding = findings[0]
     assert finding.rule_key == "incumbent_term_used"
     assert finding.finding_id == "slide-6:incumbent_term_used"
-    assert finding.summary == "Use Executive instead of Incumbent terminology."
+    assert finding.title == "Use Executive terminology"
+    assert (
+        finding.summary
+        == "Replace `Incumbent` with `Executive` where employee-table terminology is expected."
+    )
     assert finding.confidence == 0.75
     assert finding.evidence == ["Incumbent"]
 

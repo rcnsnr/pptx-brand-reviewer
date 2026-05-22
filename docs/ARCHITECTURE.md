@@ -45,3 +45,6 @@ A simple modular monolith with two app surfaces:
   `ZAIGO_PNG_RENDER_TIMEOUT_SECONDS`, `ZAIGO_MAX_RENDERED_SLIDES`,
   `ZAIGO_MAX_TOTAL_THUMBNAIL_DATA_URL_BYTES`, and
   `ZAIGO_MAX_PNG_BYTES_PER_SLIDE`.
+- When the data URL payload budget is tight, thumbnail assignment prefers
+  slides with deterministic findings before slides with no findings; every
+  slide still receives a controlled thumbnail status.

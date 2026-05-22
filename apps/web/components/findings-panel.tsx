@@ -43,10 +43,11 @@ export function FindingsPanel({
         </div>
       ) : (
         <div className="rounded-3xl border border-dashed border-[var(--border)] bg-white/70 p-6 text-center">
-          <p className="font-semibold">No findings on this slide</p>
+          <p className="font-semibold">No deterministic findings</p>
           <p className="mt-2 text-sm leading-6 text-[var(--muted-strong)]">
-            Deterministic checks did not flag this slide. This is not a
-            visual/layout compliance claim.
+            This slide was not flagged by deterministic text checks. Manual
+            visual review may still reveal layout issues; this MVP does not
+            automatically score visual overlap, spacing, or position.
           </p>
         </div>
       )}
