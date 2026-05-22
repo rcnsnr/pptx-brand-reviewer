@@ -50,7 +50,8 @@ backend target with server-only env var `ZAIGO_API_BASE_URL`; no browser-exposed
 API secret is required.
 
 Render builds use pnpm with dependency build scripts ignored for deterministic
-free-tier deploys.
+free-tier deploys; the repo explicitly suppresses known optional native build
+script prompts for Next.js transitive dependencies.
 
 ## Backend Development
 
