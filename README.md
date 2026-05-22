@@ -68,7 +68,10 @@ From the backend app directory:
 ```bash
 cd apps/api
 uv sync --extra dev
-uv run uvicorn zaigo_api.main:app --reload --host 127.0.0.1 --port ${API_PORT:-8000}
+uv run uvicorn --app-dir src zaigo_api.main:app \
+  --reload \
+  --host 127.0.0.1 \
+  --port ${API_PORT:-8000}
 ```
 
 Backend env names:
