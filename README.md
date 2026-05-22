@@ -91,14 +91,22 @@ PYTHONPATH=src uv run python -m compileall -q src tests
 
 ## Demo Deployment Notes
 
+Final reviewer app URL:
+
+- <https://zaigo-acme-brand-reviewer-web.onrender.com>
+
 The deployed app is password protected at the frontend. The backend health check
 remains public, while direct backend `/decks` access is blocked when
-`ZAIGO_PROXY_SHARED_SECRET` is configured.
+`ZAIGO_PROXY_SHARED_SECRET` is configured. The backend URL is an internal support
+target for the frontend proxy, not the primary reviewer entry point.
 
 Render free-tier trade-offs are intentional for this case study:
 
 - services can sleep when idle, so first access may have cold-start latency;
-- real deck analysis can take around 1-2 minutes when thumbnails are rendered;
+- real deck analysis can take around 1-2+ minutes when thumbnails are rendered;
 - thumbnail rendering is a best-effort reviewer aid and does not change finding
   logic;
-- thumbnail failure should not block slide-level findings.
+- thumbnails are not a visual/layout compliance verdict;
+- thumbnail failure should not block slide-level findings;
+- uploaded PPTX files are processed transiently with no database, persistent
+  storage, or public asset URL.
