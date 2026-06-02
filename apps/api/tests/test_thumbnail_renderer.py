@@ -7,9 +7,9 @@ from subprocess import CompletedProcess
 
 from pytest import MonkeyPatch
 
-from zaigo_api.schemas import BrandRule, Finding, SlideAnalysis
-from zaigo_api.services import thumbnail_renderer
-from zaigo_api.services.thumbnail_renderer import (
+from brand_reviewer_api.schemas import BrandRule, Finding, SlideAnalysis
+from brand_reviewer_api.services import thumbnail_renderer
+from brand_reviewer_api.services.thumbnail_renderer import (
     ThumbnailRenderer,
     reset_renderer_capability_cache,
 )

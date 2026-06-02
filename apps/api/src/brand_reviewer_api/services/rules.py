@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from zaigo_api.schemas import BrandRule, DeckAnalysis, Finding, SlideAnalysis
+from brand_reviewer_api.schemas import BrandRule, DeckAnalysis, Finding, SlideAnalysis
 
 EVIDENCE_MAX_CHARS = 180
 

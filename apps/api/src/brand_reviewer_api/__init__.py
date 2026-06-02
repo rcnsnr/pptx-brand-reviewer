@@ -1,4 +1,4 @@
-"""Zaigo ACME API package."""
+"""PPTX brand reviewer API package."""
 
 from .main import app
 

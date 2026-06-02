@@ -41,17 +41,17 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       <section className="w-full max-w-md rounded-[2rem] border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--primary)]">
-          Zaigo ACME reviewer
+          PPTX brand reviewer
         </p>
         <h1 className="mt-2 text-3xl font-semibold">Password required</h1>
         <p className="mt-3 text-sm leading-6 text-[var(--muted-strong)]">
-          This private case-study demo is protected. Enter the review password
-          to upload a deck and inspect deterministic findings.
+          This review workspace is protected. Enter the workspace password to
+          upload a deck and inspect deterministic findings.
         </p>
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div>
             <label className="text-sm font-semibold" htmlFor="password">
-              Demo password
+              Workspace password
             </label>
             <input
               id="password"
@@ -79,7 +79,7 @@ export default function LoginPage() {
             className="w-full rounded-full bg-[var(--primary)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--primary-strong)] disabled:cursor-not-allowed disabled:opacity-60"
             disabled={isSubmitting || password.length === 0}
           >
-            {isSubmitting ? "Checking…" : "Enter reviewer workspace"}
+            {isSubmitting ? "Checking…" : "Open review workspace"}
           </button>
         </form>
       </section>

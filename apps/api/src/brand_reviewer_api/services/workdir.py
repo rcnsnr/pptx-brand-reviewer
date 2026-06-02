@@ -6,15 +6,15 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-WORKDIR_ENV = "ZAIGO_API_WORKDIR_ROOT"
-WORKDIR_PREFIX = "zaigo-acme-"
+WORKDIR_ENV = "BRAND_REVIEWER_API_WORKDIR_ROOT"
+WORKDIR_PREFIX = "pptx-brand-reviewer-"
 
 
 def workdir_root() -> Path:
     configured = os.environ.get(WORKDIR_ENV)
     if configured:
         return Path(configured).expanduser().resolve()
-    return Path(tempfile.gettempdir()) / "zaigo-acme-brand-reviewer"
+    return Path(tempfile.gettempdir()) / "pptx-brand-reviewer"
 
 
 @contextmanager

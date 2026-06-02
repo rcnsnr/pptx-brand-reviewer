@@ -5,7 +5,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from zaigo_api.services.pptx_parser import parse_deck
+from brand_reviewer_api.services.pptx_parser import parse_deck
 
 
 def _build_pptx_with_text_table_and_notes() -> bytes:

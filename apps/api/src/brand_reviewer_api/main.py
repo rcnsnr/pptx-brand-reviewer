@@ -7,15 +7,15 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
-from zaigo_api.routers.decks import router as decks_router
-from zaigo_api.routers.health import router as health_router
-from zaigo_api.schemas import APIError, APIErrorDetail, Envelope, Meta
-from zaigo_api.utils import now_utc, request_id_from
+from brand_reviewer_api.routers.decks import router as decks_router
+from brand_reviewer_api.routers.health import router as health_router
+from brand_reviewer_api.schemas import APIError, APIErrorDetail, Envelope, Meta
+from brand_reviewer_api.utils import now_utc, request_id_from
 
 APP_VERSION = "0.1.0"
 
 app = FastAPI(
-    title="Zaigo ACME Brand Reviewer API",
+    title="PPTX Brand Reviewer API",
     version=APP_VERSION,
     openapi_version="3.1.0",
 )

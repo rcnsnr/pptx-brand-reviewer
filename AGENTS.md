@@ -2,8 +2,7 @@
 
 ## Project
 
-This is a private, time-boxed case-study repository for a PPTX
-brand-compliance reviewer.
+This is a public showcase repository for a PPTX brand-compliance reviewer.
 
 ## Delivery Priority
 
@@ -25,10 +24,10 @@ Prefer fewer, high-confidence findings.
 - Do not add auto-fix unless explicitly requested.
 - Do not require AI calls for the app to function.
 - Do not expose uploaded files publicly.
-- Do not commit secrets, raw private case assets, or local environment files.
+- Do not commit secrets, raw private deck assets, or local environment files.
 - Do not import or symlink private external agent/runtime surfaces into this
   repository.
-- Keep this repo submission-safe and reviewer-readable.
+- Keep this repo showcase-safe and showcase-readable.
 
 ## Expected Stack
 

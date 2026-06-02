@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Zaigo ACME Brand Reviewer",
+  title: "PPTX Brand Reviewer",
   description: "Low-noise PPTX brand-compliance review workspace.",
 };
 

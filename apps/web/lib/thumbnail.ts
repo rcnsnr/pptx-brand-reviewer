@@ -2,11 +2,11 @@ import type { SlideThumbnail, ThumbnailStatus } from "./types";
 
 const fallbackMessages: Record<string, string> = {
   thumbnail_payload_budget_exceeded:
-    "Preview skipped to keep the demo response within its thumbnail payload budget.",
+    "Preview skipped to keep the response within its thumbnail payload budget.",
   render_slide_limit_exceeded:
-    "Preview skipped because this demo renders only a bounded number of slides.",
-  pdf_render_timeout: "Preview generation timed out on the demo free tier.",
-  png_render_timeout: "Preview generation timed out on the demo free tier.",
+    "Preview skipped because this environment renders only a bounded number of slides.",
+  pdf_render_timeout: "Preview generation timed out in this environment.",
+  png_render_timeout: "Preview generation timed out in this environment.",
   pdf_output_missing:
     "Preview generation did not produce an image for this slide.",
   png_output_missing:
@@ -26,9 +26,9 @@ const fallbackMessages: Record<string, string> = {
   pdf_render_failed: "Preview generation failed while converting the deck.",
   png_render_failed: "Preview generation failed while creating slide images.",
   pdf_output_too_large:
-    "Preview skipped because the intermediate PDF exceeded the demo safety limit.",
+    "Preview skipped because the intermediate PDF exceeded the configured safety limit.",
   thumbnail_payload_too_large:
-    "Preview skipped because this slide image exceeded the demo thumbnail size limit.",
+    "Preview skipped because this slide image exceeded the configured thumbnail size limit.",
   png_output_invalid:
     "Preview generation produced an image that could not be safely displayed.",
   thumbnail_renderer_exception:
@@ -44,7 +44,7 @@ export function thumbnailDescription(thumbnail: SlideThumbnail | null): string {
   }
 
   if (thumbnail.status === "rendered") {
-    return "Preview rendered for reviewer context. Findings remain text-based.";
+    return "Preview rendered for review context. Findings remain text-based.";
   }
 
   return thumbnail.error_code

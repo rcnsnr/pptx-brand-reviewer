@@ -21,7 +21,7 @@ export function UploadCard({ onUpload, isSubmitting }: UploadCardProps) {
     <section className="mx-auto max-w-3xl rounded-[2rem] border border-[var(--border)] bg-[var(--card)] p-6 shadow-[var(--shadow)] md:p-8">
       <div className="mb-6 space-y-3 text-center">
         <p className="text-sm font-semibold uppercase tracking-[0.24em] text-[var(--primary)]">
-          ACME brand review
+          ACME sample brand review
         </p>
         <h1 className="text-3xl font-semibold tracking-tight text-[var(--foreground)] md:text-5xl">
           Upload a PPTX and review slide-level findings.
@@ -77,9 +77,9 @@ export function UploadCard({ onUpload, isSubmitting }: UploadCardProps) {
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm leading-6 text-[var(--muted)]">
-          Large decks can take around 1–2 minutes on the demo free tier while
-          thumbnails are generated. Findings will still load even if thumbnails
-          fall back.
+          Large decks can take around 1–2 minutes in low-resource environments
+          while thumbnails are generated. Findings still load even if
+          thumbnails fall back.
         </p>
         <button
           type="button"

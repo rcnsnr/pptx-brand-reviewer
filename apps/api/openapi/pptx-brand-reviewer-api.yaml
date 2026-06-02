@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Zaigo ACME Brand Reviewer API
+  title: PPTX Brand Reviewer API
   version: 0.1.0
 servers:
   - url: /

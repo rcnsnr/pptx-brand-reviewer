@@ -1,8 +1,6 @@
-# Final Delivery Checklist
+# Delivery Checklist
 
-Final delivery readiness checklist for the private ACME brand-reviewer case
-study. Items marked complete reflect the submitted scope; intentionally
-out-of-scope items are called out explicitly instead of being left unchecked.
+Public showcase readiness checklist for the PPTX brand reviewer.
 
 ## Repo Safety
 
@@ -17,14 +15,15 @@ out-of-scope items are called out explicitly instead of being left unchecked.
 - [x] Parser returns normalized deck analysis
 - [x] Deterministic findings are explainable
 - [x] Review UI supports per-slide inspection
-- [x] Password gate protects deployed demo
+- [x] Password gate protects the workspace
 
-## Final QA
+## Showcase QA
 
-- [x] Findings manually spot-checked against sample decks
+- [x] Findings manually spot-checked against synthetic or local sample decks
 - [x] README is honest about limitations
-- [x] No file-specific hacks are required for the provided decks
-- [x] Deployment instructions are reproducible
+- [x] No file-specific hacks are required for the tested decks
+- [x] Local run instructions are reproducible
+- [x] Screenshots are sanitized and public-safe
 
 ## Intentionally Out of Scope
 
@@ -32,3 +31,4 @@ out-of-scope items are called out explicitly instead of being left unchecked.
 - Database-backed review state or persistent uploaded-file storage
 - Automatic visual/layout overlap scoring
 - AI-assisted findings
+- Hosted live demo for the public repo

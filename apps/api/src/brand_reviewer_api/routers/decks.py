@@ -8,12 +8,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 
-from zaigo_api.schemas import DeckAnalysis, Envelope, Meta, SlideAnalysis, SlideThumbnail
-from zaigo_api.services.pptx_parser import PptxParseError, parse_deck
-from zaigo_api.services.rules import analyze_deck
-from zaigo_api.services.thumbnail_renderer import render_slide_thumbnails
-from zaigo_api.services.workdir import deck_workdir
-from zaigo_api.utils import now_utc, request_id_from
+from brand_reviewer_api.schemas import DeckAnalysis, Envelope, Meta, SlideAnalysis, SlideThumbnail
+from brand_reviewer_api.services.pptx_parser import PptxParseError, parse_deck
+from brand_reviewer_api.services.rules import analyze_deck
+from brand_reviewer_api.services.thumbnail_renderer import render_slide_thumbnails
+from brand_reviewer_api.services.workdir import deck_workdir
+from brand_reviewer_api.utils import now_utc, request_id_from
 
 router = APIRouter(prefix="/decks", tags=["decks"])
 
@@ -28,18 +28,18 @@ def _clean_filename(filename: str) -> str:
 
 
 def require_proxy_secret(request: Request) -> None:
-    expected_secret = os.environ.get("ZAIGO_PROXY_SHARED_SECRET", "").strip()
+    expected_secret = os.environ.get("BRAND_REVIEWER_PROXY_SHARED_SECRET", "").strip()
     if not expected_secret:
         return
 
-    provided_secret = request.headers.get("x-zaigo-proxy-secret", "")
+    provided_secret = request.headers.get("x-brand-reviewer-proxy-secret", "")
     if not hmac.compare_digest(provided_secret, expected_secret):
         raise HTTPException(
             status_code=401,
             detail={
                 "code": "proxy_secret_required",
                 "message": "Authorized proxy access is required.",
-                "details": [{"field": "x-zaigo-proxy-secret", "reason": "missing_or_invalid"}],
+                "details": [{"field": "x-brand-reviewer-proxy-secret", "reason": "missing_or_invalid"}],
                 "retryable": False,
             },
         )

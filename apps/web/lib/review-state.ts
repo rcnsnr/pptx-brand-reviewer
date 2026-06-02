@@ -4,7 +4,7 @@ import type {
   ReviewDecisionValue,
 } from "./types";
 
-const STORAGE_PREFIX = "zaigo-review:";
+const STORAGE_PREFIX = "pptx-brand-reviewer:";
 
 export function reviewStorageKey(deckId: string): string {
   return `${STORAGE_PREFIX}${deckId}`;

@@ -7,7 +7,7 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
-    ZAIGO_API_WORKDIR_ROOT=/tmp/zaigo-acme-brand-reviewer
+    BRAND_REVIEWER_API_WORKDIR_ROOT=/tmp/pptx-brand-reviewer
 
 WORKDIR /app
 
@@ -30,8 +30,8 @@ RUN uv sync --frozen --no-dev
 COPY src ./src
 
 RUN useradd --create-home --shell /usr/sbin/nologin appuser \
-    && mkdir -p "${ZAIGO_API_WORKDIR_ROOT}" \
-    && chown -R appuser:appuser /app "${ZAIGO_API_WORKDIR_ROOT}"
+    && mkdir -p "${BRAND_REVIEWER_API_WORKDIR_ROOT}" \
+    && chown -R appuser:appuser /app "${BRAND_REVIEWER_API_WORKDIR_ROOT}"
 
 USER appuser
 
@@ -41,4 +41,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD ["/app/.venv/bin/python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\", \"8000\")}/health', timeout=3).close()"]
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["/app/.venv/bin/python", "-m", "zaigo_api.server"]
+CMD ["/app/.venv/bin/python", "-m", "brand_reviewer_api.server"]

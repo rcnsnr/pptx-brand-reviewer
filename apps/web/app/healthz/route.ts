@@ -4,5 +4,5 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export function GET(): NextResponse {
-  return NextResponse.json({ status: "ok", service: "zaigo-web" });
+  return NextResponse.json({ status: "ok", service: "pptx-brand-reviewer-web" });
 }

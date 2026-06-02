@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-export const SESSION_COOKIE_NAME = "zaigo_demo_session";
+export const SESSION_COOKIE_NAME = "brand_reviewer_session";
 export const SESSION_MAX_AGE_SECONDS = 10 * 60 * 60;
 
 const TOKEN_VERSION = "v1";

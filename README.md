@@ -1,44 +1,75 @@
-# Zaigo ACME Brand Reviewer
+# PPTX Brand Reviewer
 
-Private case-study repository for a low-noise PPTX brand-compliance reviewer.
+Public-safe showcase repository for a low-noise PPTX brand-compliance reviewer.
 
-## Current Status
+## What it does
 
-The current vertical slice supports:
+This project analyzes uploaded PowerPoint decks and returns conservative,
+slide-level findings for a human reviewer.
+
+Current vertical slice:
 
 1. PPTX upload
 2. Slide parsing
 3. Deterministic high-confidence findings
-4. Reviewer-friendly per-slide review UI
-5. Password-protected demo deployment
+4. Reviewer-friendly per-slide workspace
+5. Optional password gate for the review workspace
 6. Best-effort slide thumbnails as reviewer aids
 
-## Principles
+## Design principles
 
 - Deterministic checks first
 - Low false-positive rate
 - Explainable findings
-- No hardcoding to the provided decks
-- No private case assets committed to git
-- Uploaded PPTX files are processed transiently, not exposed as public assets
+- No deck-specific hardcoding
+- No private deck assets committed to git
+- Uploaded PPTX files are processed transiently and are not exposed as public assets
 
-## Structure
+## Tech stack
 
-- `apps/api/` - FastAPI parsing, findings, and thumbnail pipeline
-- `apps/web/` - Next.js reviewer UI and same-origin API proxy
-- `docs/` - architecture, plan, rule taxonomy, checklist
-- `samples/` - local-only test assets and future synthetic fixtures
-- `scripts/` - local helper scripts
+- `apps/api/` — FastAPI parsing, findings, and thumbnail pipeline
+- `apps/web/` — Next.js reviewer UI and same-origin API proxy
+- `docs/` — architecture, project plan, rule taxonomy, delivery checklist
+- `samples/` — synthetic fixtures and local-only placeholders
 
-## Local Asset Boundary
+## Screenshots
 
-Provided case-study source assets stay outside versioned source control.
-This repository should remain safe to share privately with reviewers without
-leaking local machine or internal framework details.
+### Login
 
-## Frontend Development
+![Login screen](docs/screenshots/login.png)
 
-From the frontend app directory:
+### Upload workspace
+
+![Upload workspace](docs/screenshots/upload.png)
+
+### Review workspace
+
+![Review workspace](docs/screenshots/review.png)
+
+## Local setup
+
+### Backend
+
+```bash
+cd apps/api
+uv sync --extra dev
+uv run uvicorn --app-dir src brand_reviewer_api.main:app \
+  --reload \
+  --host 127.0.0.1 \
+  --port ${API_PORT:-8000}
+```
+
+Backend env vars:
+
+- `BRAND_REVIEWER_API_WORKDIR_ROOT`
+- `BRAND_REVIEWER_PROXY_SHARED_SECRET`
+- `BRAND_REVIEWER_PDF_RENDER_TIMEOUT_SECONDS`
+- `BRAND_REVIEWER_PNG_RENDER_TIMEOUT_SECONDS`
+- `BRAND_REVIEWER_MAX_RENDERED_SLIDES`
+- `BRAND_REVIEWER_MAX_TOTAL_THUMBNAIL_DATA_URL_BYTES`
+- `BRAND_REVIEWER_MAX_PNG_BYTES_PER_SLIDE`
+
+### Frontend
 
 ```bash
 cd apps/web
@@ -46,70 +77,51 @@ corepack pnpm install
 npm run dev
 ```
 
-The web app calls the backend through its same-origin proxy route. Configure the
-backend target with server-only env var `ZAIGO_API_BASE_URL`; no browser-exposed
-API secret is required.
+Frontend env vars:
 
-Frontend auth/env names:
+- `BRAND_REVIEWER_API_BASE_URL` — default local backend target (`http://127.0.0.1:8000`)
+- `APP_PASSWORD` — optional workspace password
+- `APP_AUTH_SECRET` — server-only HMAC signing secret for the session cookie
+- `BRAND_REVIEWER_BACKEND_PROXY_SECRET` — server-only secret forwarded by the proxy to `/decks`
 
-- `APP_PASSWORD` - demo password used by the frontend login route
-- `APP_AUTH_SECRET` - server-only HMAC signing secret for the session cookie
-- `ZAIGO_BACKEND_PROXY_SECRET` - server-only secret forwarded by the web proxy
-  to the backend `/decks` endpoint
-
-Render builds use pnpm with dependency build scripts ignored for deterministic
-free-tier deploys; the repo explicitly suppresses known optional native build
-script prompts for Next.js transitive dependencies via pnpm build-script policy.
-
-## Backend Development
-
-From the backend app directory:
-
-```bash
-cd apps/api
-uv sync --extra dev
-uv run uvicorn --app-dir src zaigo_api.main:app \
-  --reload \
-  --host 127.0.0.1 \
-  --port ${API_PORT:-8000}
-```
-
-Backend env names:
-
-- `ZAIGO_PROXY_SHARED_SECRET` - if set, backend `/decks` requires matching
-  `X-Zaigo-Proxy-Secret` from the frontend proxy
-- `ZAIGO_PDF_RENDER_TIMEOUT_SECONDS` - best-effort thumbnail PDF conversion timeout
-- `ZAIGO_PNG_RENDER_TIMEOUT_SECONDS` - best-effort thumbnail PNG conversion timeout
-- `ZAIGO_MAX_RENDERED_SLIDES` - max slides rendered as thumbnails
-- `ZAIGO_MAX_TOTAL_THUMBNAIL_DATA_URL_BYTES` - total thumbnail payload budget
-- `ZAIGO_MAX_PNG_BYTES_PER_SLIDE` - per-slide PNG payload budget
-
-Run the current backend checks:
+## Validation
 
 ```bash
 cd apps/api
 uv run pytest -q
 PYTHONPATH=src uv run python -m compileall -q src tests
+
+cd ../web
+npm run typecheck
+npm run lint
+npm run build
 ```
 
-## Demo Deployment Notes
+## Publishing
 
-Final reviewer app URL:
+See `docs/PUBLISHING.md` for the public GitHub repo setup and first-push flow.
 
-- <https://zaigo-acme-brand-reviewer-web.onrender.com>
+## Sample rule set
 
-The deployed app is password protected at the frontend. The backend health check
-remains public, while direct backend `/decks` access is blocked when
-`ZAIGO_PROXY_SHARED_SECRET` is configured. The backend URL is an internal support
-target for the frontend proxy, not the primary reviewer entry point.
+The current deterministic rule set includes:
 
-Render free-tier trade-offs are intentional for this case study:
+- visible `DRAFT` markers
+- `Percentile` → `%ile` terminology for the sample ACME brand vocabulary
+- missing confidentiality language
+- `Incumbent` → `Executive` terminology
+- duplicate finding collapse per slide/rule
 
-- services can sleep when idle, so first access may have cold-start latency;
-- real deck analysis can take around 1-2+ minutes when thumbnails are rendered;
-- thumbnail rendering is a best-effort reviewer aid and does not change finding
-  logic;
-- thumbnails are not a visual/layout compliance verdict;
-- thumbnail failure should not block slide-level findings;
-- uploaded PPTX files are processed transiently with no database, persistent
-  storage, or public asset URL.
+## Trade-offs and limitations
+
+- Thumbnail rendering is a reviewer aid, not a visual/layout compliance verdict.
+- Findings remain text-first even when thumbnails render successfully.
+- Large decks can take longer on low-resource environments.
+- No database, persistent review state backend, or AI dependency is required.
+- The password gate is intentionally simple and is not production-grade authentication.
+
+## What I would improve next
+
+- richer table/header-aware deterministic checks
+- better fixture coverage for ambiguous formatting cases
+- optional visual heuristics with strict confidence separation
+- exportable review decisions and reviewer notes

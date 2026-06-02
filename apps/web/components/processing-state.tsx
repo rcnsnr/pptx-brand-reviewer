@@ -37,8 +37,8 @@ export function ProcessingState({ startedAt }: { startedAt: number }) {
       </div>
 
       <p className="mt-6 rounded-2xl bg-[var(--primary-soft)] px-4 py-3 text-sm leading-6 text-[var(--primary-strong)]">
-        Large decks can take around 1–2 minutes on the demo free tier while
-        thumbnails are generated. Findings will still load even if thumbnails
+        Large decks can take around 1–2 minutes in low-resource environments
+        while thumbnails are generated. Findings still load even if thumbnails
         fall back.
       </p>
 

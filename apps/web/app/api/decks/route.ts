@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionCookieValue, validateSessionToken } from "@/lib/auth";
 
-const DEFAULT_API_BASE_URL =
-  "https://zaigo-acme-brand-reviewer-docker.onrender.com";
-const PROXY_SECRET_HEADER = "X-Zaigo-Proxy-Secret";
+const DEFAULT_API_BASE_URL = "http://127.0.0.1:8000";
+const PROXY_SECRET_HEADER = "X-Brand-Reviewer-Proxy-Secret";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +18,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const proxySecret = process.env.ZAIGO_BACKEND_PROXY_SECRET?.trim();
+  const proxySecret = process.env.BRAND_REVIEWER_BACKEND_PROXY_SECRET?.trim();
   if (!proxySecret) {
     return jsonError(
       request,
@@ -46,14 +45,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     headers: {
       "content-type":
         backendResponse.headers.get("content-type") ?? "application/json",
-      "x-zaigo-proxy": "web",
+      "x-brand-reviewer-proxy": "web",
     },
   });
 }
 
 function normalizedApiBaseUrl(): string {
   const configured =
-    process.env.ZAIGO_API_BASE_URL?.trim() || DEFAULT_API_BASE_URL;
+    process.env.BRAND_REVIEWER_API_BASE_URL?.trim() || DEFAULT_API_BASE_URL;
   return configured.endsWith("/") ? configured.slice(0, -1) : configured;
 }
 

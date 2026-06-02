@@ -26,6 +26,8 @@ runtime/
 tmp/
 artifacts/
 *.log
+.playwright-cli/
+output/playwright/
 
 # Office / binary source assets
 *.pptx
@@ -44,7 +46,7 @@ artifacts/
 .vscode/
 .idea/
 
-# Local-only provided assignment assets
-zaigo-case-study-assets/
+# Local-only provided asset packs
+local-private-assets/
 .windsurf/
 WINDSURF.md

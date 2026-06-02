@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from zaigo_api.schemas import (
+from brand_reviewer_api.schemas import (
     BoundingBoxEmu,
     ChartAnalysis,
     SlideAnalysis,

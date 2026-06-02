@@ -6,8 +6,8 @@ import zipfile
 from fastapi.testclient import TestClient
 from pytest import MonkeyPatch
 
-from zaigo_api.main import app
-from zaigo_api.services import thumbnail_renderer
+from brand_reviewer_api.main import app
+from brand_reviewer_api.services import thumbnail_renderer
 
 client = TestClient(app)
 PROXY_SECRET = "test-proxy-secret"
@@ -54,20 +54,20 @@ def _disable_thumbnail_rendering(monkeypatch: MonkeyPatch) -> None:
 
 
 def test_health_returns_envelope(monkeypatch: MonkeyPatch) -> None:
-    monkeypatch.setenv("ZAIGO_PROXY_SHARED_SECRET", PROXY_SECRET)
+    monkeypatch.setenv("BRAND_REVIEWER_PROXY_SHARED_SECRET", PROXY_SECRET)
 
     response = client.get("/health", headers={"x-request-id": "req_test_1"})
 
     assert response.status_code == 200
     body = response.json()
     assert body["data"]["status"] == "ok"
-    assert body["data"]["service"] == "zaigo-api"
+    assert body["data"]["service"] == "pptx-brand-reviewer-api"
     assert body["error"] is None
     assert body["meta"]["request_id"] == "req_test_1"
 
 
 def test_upload_rejects_non_pptx(monkeypatch: MonkeyPatch) -> None:
-    monkeypatch.delenv("ZAIGO_PROXY_SHARED_SECRET", raising=False)
+    monkeypatch.delenv("BRAND_REVIEWER_PROXY_SHARED_SECRET", raising=False)
 
     response = client.post("/decks", files={"file": ("notes.txt", b"hello", "text/plain")})
 
@@ -76,7 +76,7 @@ def test_upload_rejects_non_pptx(monkeypatch: MonkeyPatch) -> None:
 
 
 def test_upload_requires_proxy_secret_when_configured(monkeypatch: MonkeyPatch) -> None:
-    monkeypatch.setenv("ZAIGO_PROXY_SHARED_SECRET", PROXY_SECRET)
+    monkeypatch.setenv("BRAND_REVIEWER_PROXY_SHARED_SECRET", PROXY_SECRET)
 
     response = client.post("/decks", files=_minimal_pptx_files())
 
@@ -85,11 +85,11 @@ def test_upload_requires_proxy_secret_when_configured(monkeypatch: MonkeyPatch) 
 
 
 def test_upload_rejects_wrong_proxy_secret_when_configured(monkeypatch: MonkeyPatch) -> None:
-    monkeypatch.setenv("ZAIGO_PROXY_SHARED_SECRET", PROXY_SECRET)
+    monkeypatch.setenv("BRAND_REVIEWER_PROXY_SHARED_SECRET", PROXY_SECRET)
 
     response = client.post(
         "/decks",
-        headers={"x-zaigo-proxy-secret": "wrong-secret"},
+        headers={"x-brand-reviewer-proxy-secret": "wrong-secret"},
         files=_minimal_pptx_files(),
     )
 
@@ -100,12 +100,12 @@ def test_upload_rejects_wrong_proxy_secret_when_configured(monkeypatch: MonkeyPa
 def test_upload_accepts_minimal_pptx_and_returns_deck_analysis(
     monkeypatch: MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("ZAIGO_PROXY_SHARED_SECRET", PROXY_SECRET)
+    monkeypatch.setenv("BRAND_REVIEWER_PROXY_SHARED_SECRET", PROXY_SECRET)
     _disable_thumbnail_rendering(monkeypatch)
 
     response = client.post(
         "/decks",
-        headers={"x-zaigo-proxy-secret": PROXY_SECRET},
+        headers={"x-brand-reviewer-proxy-secret": PROXY_SECRET},
         files=_minimal_pptx_files(),
     )
 

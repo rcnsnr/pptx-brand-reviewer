@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from zaigo_api.schemas import DeckAnalysis, SlideAnalysis
-from zaigo_api.services.rules import analyze_deck, detect_findings
+from brand_reviewer_api.schemas import DeckAnalysis, SlideAnalysis
+from brand_reviewer_api.services.rules import analyze_deck, detect_findings
 
 
 def _slide(slide_number: int, text_fragments: list[str]) -> SlideAnalysis:
